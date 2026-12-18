@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
-import { dependents } from "./model";
+import { dependents, cardTypes } from "./model";
 export function Notes({ draft, edit, field }) {
   const [preview, set] = useState(false);
   return (
@@ -99,6 +99,11 @@ const display = (v) =>
         : "No"
       : v || "None";
 function valid(p, k, v, id) {
+  if (k === "type") return cardTypes(p).includes(v);
+  if (k === "values")
+    return Object.keys(v).every((id) =>
+      p.options?.fields.some((f) => f.id === id),
+    );
   if (k === "blockedBy") {
     const excluded = dependents(p.items, id);
     return v.every(
@@ -111,6 +116,18 @@ function valid(p, k, v, id) {
   return !["created", "completed"].includes(k);
 }
 export function History({ p, draft, restore }) {
+  const value = (key, data) =>
+    key !== "values"
+      ? display(data)
+      : Object.entries(data)
+          .map(
+            ([id, v]) =>
+              (p.options?.fields.find((f) => f.id === id)?.name ||
+                "Removed field") +
+              " · " +
+              v,
+          )
+          .join(", ") || "None";
   const [events, set] = useState(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load this item's change log from SQLite.
   useEffect(() => {
@@ -137,10 +154,16 @@ export function History({ p, draft, restore }) {
           <small>{new Date(at).toLocaleString()}</small>
           {changes.map(([k, from, to]) => (
             <div key={k}>
-              <b>{k === "blockedBy" ? "Blocked by" : k}</b>
+              <b>
+                {k === "blockedBy"
+                  ? "Blocked by"
+                  : k === "values"
+                    ? "Custom fields"
+                    : k}
+              </b>
               <p>
-                {from !== null && display(from) + " → "}
-                {display(to)}
+                {from !== null && value(k, from) + " → "}
+                {value(k, to)}
               </p>
               {valid(p, k, from, draft.id) && (
                 <button

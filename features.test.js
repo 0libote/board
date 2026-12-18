@@ -99,3 +99,73 @@ test("Home respects local week boundaries, column roles, and archived items", ()
     [[1], [2], [1]],
   );
 });
+
+import {
+  applyColumns,
+  initialColumns,
+  layoutMapping,
+  defaultTypes,
+} from "./src/model.js";
+const settings = {
+  singular: "book",
+  plural: "Books",
+  priority: "Low",
+  types: ["Book", ...defaultTypes],
+  template: "## Notes",
+  hidden: ["Priority"],
+  fields: [{ id: "fa", name: "Author", kind: "Text", show: true }],
+};
+test("column edits preserve card identity, archive state, defaults and limits", (t) => {
+  const store = fixture(t);
+  const state = store.read();
+  const [p] = state.projects;
+  p.items[0].archived = true;
+  p.items[0].values = { fa: "Jane Austen" };
+  p.items[0].type = "Book";
+  const cols = initialColumns(p);
+  cols[0].name = "Queue";
+  cols[0].limit = "2";
+  cols.reverse();
+  const next = applyColumns({ ...p, options: settings }, cols, {
+    start: 0,
+    progress: 1,
+    done: 3,
+  });
+  assert.equal(store.save({ ...state, projects: [next] }), 204);
+  const [saved] = store.read().projects;
+  assert.deepEqual(saved.items[0], { ...p.items[0], lane: "Queue" });
+  assert.equal(saved.options.start, "Queue");
+  assert.equal(saved.options.limits.Queue, 2);
+  assert.equal(saved.doneLane, "Done");
+  assert.equal(saved.progressLane, "In progress");
+  assert.equal(saved.lanes.at(-1), "Queue");
+  assert.equal(saved.options.fields[0].name, "Author");
+  for (const patch of [
+    { start: "Missing" },
+    { types: ["Book"] },
+    { fields: [] },
+    { limits: { Queue: -1 } },
+  ]) {
+    const current = store.read();
+    Object.assign(current.projects[0].options, patch);
+    assert.equal(store.save(current), 422);
+  }
+});
+test("presets map all existing cards and allow assigning old columns to a chosen destination", (t) => {
+  const store = fixture(t),
+    state = store.read(),
+    [p] = state.projects;
+  const columns = initialColumns({ lanes: ["Unread", "Reading", "Finished"] });
+  const mapping = layoutMapping(p, columns);
+  mapping.set("In review", 0);
+  const next = applyColumns(
+    { ...p, options: settings },
+    columns,
+    { start: 0, progress: 1, done: 2 },
+    mapping,
+  );
+  assert.equal(store.save({ ...state, projects: [next] }), 204);
+  assert.equal(next.items.length, p.items.length);
+  assert.equal(next.items.find((i) => i.id === 17).lane, "Unread");
+  assert.equal(next.items.find((i) => i.id === 15).lane, "Finished");
+});

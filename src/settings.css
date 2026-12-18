@@ -1,0 +1,219 @@
+.shell .modal.settings-modal {
+  padding: 0;
+  gap: 0;
+  width: min(824px, 96vw);
+  height: min(710px, 92dvh);
+  overflow: hidden;
+}
+.settings-modal > header {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+  letter-spacing: -0.04em;
+}
+.settings-modal > p {
+  margin: 4px 24px;
+}
+.preferences {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+.pref-layout {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
+.pref-layout nav {
+  background: color-mix(in srgb, var(--soft) 38%, var(--surface));
+  padding: 20px 12px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.pref-layout nav button {
+  padding: 12px 13px;
+  gap: 10px;
+  margin-bottom: 4px;
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pref-body {
+  overflow: auto;
+  padding: 24px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+}
+.pref-body > * {
+  flex-shrink: 0;
+}
+.pref-body h3 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+.pref-body h3:first-child {
+  margin: 0;
+}
+.pref-body small {
+  line-height: 1.5;
+  font-size: 12px;
+}
+.pref-body :is(h3, .grid, .choices) + small,
+.pref-body label + small {
+  margin-top: -8px;
+}
+.pref-body textarea {
+  min-height: 80px;
+}
+.pref-body .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pref-body label {
+  font-weight: 550;
+  text-transform: none;
+}
+.pref-body :is(input, textarea, select) {
+  font-weight: 430;
+  font-size: 14px;
+}
+.pref-body button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.pref-body .choices {
+  gap: 6px 16px;
+}
+.pref-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 15px 24px;
+}
+.pref-actions [role="alert"] {
+  font-size: 12px;
+  color: light-dark(#b2173c, #ffa1b3);
+}
+.pref-actions button {
+  flex-shrink: 0;
+}
+.preset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.preset-grid button {
+  border: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+}
+.preset-grid button[aria-pressed="true"],
+.preset-grid .active {
+  border-color: var(--accent);
+}
+.preset-grid svg {
+  color: var(--tone);
+}
+.preset-grid small {
+  grid-column: 1/-1;
+  font-weight: 400;
+}
+.column-edit,
+.custom-edit {
+  display: grid;
+  grid-template-columns: 36px minmax(70px, 1fr) 78px repeat(3, 30px);
+  align-items: center;
+  gap: 6px;
+}
+.custom-edit {
+  grid-template-columns: minmax(70px, 1fr) 120px auto 30px;
+}
+.custom-edit button,
+.column-edit button {
+  padding: 6px;
+  color: var(--muted);
+}
+.custom-edit select,
+.custom-edit input,
+.column-edit input {
+  min-width: 0;
+}
+[data-mode] .count.excess {
+  color: light-dark(#af2545, #ffb4bf);
+  background: #e3395920;
+}
+[data-mode] .meta {
+  flex-wrap: wrap;
+}
+[data-mode] .meta > span {
+  gap: 5px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+[data-mode] .chip {
+  overflow-wrap: anywhere;
+}
+[data-mode] .preferences .tick {
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .shell .modal.settings-modal {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  .settings-modal > header,
+  .pref-actions {
+    padding: 12px 16px;
+  }
+  .pref-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .pref-layout nav {
+    display: flex;
+    padding: 7px 10px;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pref-layout nav button {
+    padding: 10px;
+    flex: none;
+    width: auto;
+    margin: 0;
+    gap: 5px;
+  }
+  .pref-body {
+    padding: 16px;
+  }
+  .column-edit {
+    grid-template-columns: 30px minmax(64px, 1fr) 60px repeat(3, 25px);
+    gap: 3px;
+  }
+  .custom-edit {
+    grid-template-columns: minmax(60px, 1fr) 100px auto 25px;
+    gap: 4px;
+  }
+  .custom-edit button,
+  .column-edit button {
+    padding: 4px;
+  }
+  .preferences .pref-body :is(input, select) {
+    padding-inline: 5px;
+  }
+  .preset-grid button {
+    padding: 10px;
+  }
+  .pref-actions {
+    flex-wrap: wrap;
+  }
+}

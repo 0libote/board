@@ -129,7 +129,7 @@ export function Account({ session, enter }) {
             <>
               <h1>You're all set</h1>
               <p>
-                Add your first task with New item. Drag it across the columns as
+                Add your first card with New card. Drag it across the columns as
                 you work, or open it to change its status.
               </p>
               <button className="primary" onClick={() => enter()}>

@@ -1,14 +1,15 @@
-import { Appearance, Dashboard, Palette, themeProps } from "./pages";
+import { SettingsPanel } from "./settings";
+import { Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
-import { doneLane, progressLane } from "./model";
 import {
-  House,
-  Command,
-  Pin,
-  ArrowLeft,
-  ArrowRight,
-  ChevronUp,
-} from "lucide-react";
+  doneLane,
+  noun,
+  plural,
+  cardTypes,
+  customValues,
+  enabled,
+} from "./model";
+import { House, Command, Pin, ChevronUp } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
@@ -42,7 +43,6 @@ import {
   IconButton,
   Select,
   ItemEditor,
-  types,
   priorities,
   colors,
 } from "./items.jsx";
@@ -174,14 +174,14 @@ function App({ initial, username }) {
   function add(lane) {
     open(make(lane));
   }
-  function make(lane = filter.lane || p.lanes[0]) {
+  function make(lane = filter.lane || p.options?.start || p.lanes[0]) {
     return {
       id: p.next,
       title: "",
       lane,
-      notes: "",
-      priority: filter.priority || "Medium",
-      type: filter.type || "Task",
+      notes: enabled(p, "Notes") ? p.options?.template || "" : "",
+      priority: filter.priority || p.options?.priority || "Medium",
+      type: filter.type || cardTypes(p)[0],
       module: filter.modules || "",
       due: "",
       labels: filter.labels ? [filter.labels] : [],
@@ -211,7 +211,14 @@ function App({ initial, username }) {
             ? i.labels.includes(v)
             : i[k === "modules" ? "module" : k] === v),
       ) &&
-      [p.key + "-" + i.id, i.title, i.notes, i.module, ...i.labels]
+      [
+        p.key + "-" + i.id,
+        i.title,
+        i.notes,
+        i.module,
+        ...i.labels,
+        ...customValues(i),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -243,28 +250,26 @@ function App({ initial, username }) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
     show(null);
   }
-  const settings = () => {
+  const [section, setSection] = useState({});
+  const settings = (tab = "General", lane = null) => {
+    setSection({ tab, lane });
     edit(p);
     show("settings");
   };
   const commands = {
-    "New item": () => add(),
-    "Board settings": settings,
+    ["New " + noun(p)]: () => add(),
+    "Board settings": () => settings(),
     "Board options": () => show("options"),
     "Keyboard shortcuts": () => show("help"),
     ...Object.fromEntries(
       ["Home", "Work items", "Modules", "Labels", "Overview", "Archive"].map(
-        (name) => [name, () => navigate(name)],
+        (name) => [
+          name === "Work items" ? plural(p) : name,
+          () => navigate(name),
+        ],
       ),
     ),
   };
-  const moveLane = (delta) => {
-    const lanes = [...p.lanes];
-    const index = lanes.indexOf(draft.old);
-    lanes.splice(index + delta, 0, ...lanes.splice(index, 1));
-    save({ ...p, lanes, doneLane: doneLane(p), progressLane: progressLane(p) });
-  };
-
   return (
     <div
       className="shell"
@@ -290,8 +295,8 @@ function App({ initial, username }) {
             <div className="search">
               <Search />
               <input
-                placeholder="Search items"
-                aria-label="Search items"
+                placeholder={"Search " + plural(p).toLowerCase()}
+                aria-label={"Search " + plural(p).toLowerCase()}
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
@@ -329,7 +334,7 @@ function App({ initial, username }) {
                   onClick={() => navigate(name)}
                 >
                   <Icon />
-                  {name}
+                  {name === "Work items" ? plural(p) : name}
                 </button>
               ))}
             </nav>
@@ -406,7 +411,7 @@ function App({ initial, username }) {
               </section>
             ))}
             <footer>
-              <button onClick={settings}>
+              <button onClick={() => settings()}>
                 <Settings />
                 Board settings
               </button>
@@ -443,18 +448,20 @@ function App({ initial, username }) {
             <b>{p.name}</b>
           </div>
           <ChevronRight className="crumb" />
-          <span className="page">{page}</span>
+          <span className="page">
+            {page === "Work items" ? plural(p) : page}
+          </span>
           {["Work items", "Archive"].includes(page) && (
             <span className="count">{shown.length}</span>
           )}
           <em />
           <button
             className="primary"
-            aria-label="New item"
+            aria-label={"New " + noun(p)}
             onClick={() => add()}
           >
             <Plus />
-            <span>New item</span>
+            <span>New {noun(p)}</span>
           </button>
         </header>
         {!["Work items", "Archive"].includes(page) ? (
@@ -523,10 +530,7 @@ function App({ initial, username }) {
               make={make}
               update={update}
               save={save}
-              laneOptions={(lane) => {
-                edit({ name: lane, old: lane });
-                show("lane");
-              }}
+              laneOptions={(lane) => settings("Columns", lane)}
               context={(item) => {
                 edit(item);
                 show("context");
@@ -549,20 +553,23 @@ function App({ initial, username }) {
             if (e.key === "Escape") close();
           }}
         >
-          <div role="dialog" aria-modal="true" className="modal">
+          <div
+            role="dialog"
+            aria-modal="true"
+            className={dialog === "settings" ? "modal settings-modal" : "modal"}
+          >
             <header>
               {{
-                item: existing ? p.key + "-" + draft.id : "New work item",
+                item: existing ? p.key + "-" + draft.id : "New " + noun(p),
                 palette: "Quick find",
                 help: "Keyboard shortcuts",
                 context: p.key + "-" + draft.id,
                 settings: "Board settings",
                 modules: "Add module",
                 labels: "Add label",
-                filter: "Filter items",
+                filter: "Filter " + plural(p).toLowerCase(),
                 sort: "Sort by",
                 options: "Board options",
-                lane: draft.old ? "Edit column" : "Add column",
               }[dialog] || "Save failed"}
               <em />
               <IconButton icon={X} label="Close" onClick={close} />
@@ -572,6 +579,19 @@ function App({ initial, username }) {
                 {error}{" "}
                 <button onClick={() => location.reload()}>Reload</button>
               </p>
+            )}
+            {dialog === "settings" && (
+              <SettingsPanel
+                p={p}
+                draft={draft}
+                edit={edit}
+                save={save}
+                close={close}
+                view={view}
+                change={change}
+                initialTab={section.tab}
+                focusLane={section.lane}
+              />
             )}
             {dialog === "item" && (
               <ItemEditor
@@ -599,7 +619,7 @@ function App({ initial, username }) {
               <div className="shortcuts">
                 {Object.entries({
                   "Ctrl / ⌘ K": "Quick find",
-                  N: "New item",
+                  N: "New " + noun(p),
                   F2: "Rename focused card",
                   "Ctrl / ⌘ [ or ]": "Move focused card",
                   "Ctrl / ⌘ Enter": "Complete focused card",
@@ -614,7 +634,7 @@ function App({ initial, username }) {
             )}
             {dialog === "context" && (
               <>
-                <button onClick={() => open(draft)}>Edit item</button>
+                <button onClick={() => open(draft)}>Edit {noun(p)}</button>
                 <button
                   onClick={() => update({ ...draft, pinned: !draft.pinned })}
                 >
@@ -635,19 +655,14 @@ function App({ initial, username }) {
             {dialog === "options" && (
               <>
                 <Display view={view} change={change} />
-                <button onClick={settings}>
+                <button onClick={() => settings()}>
                   <Settings />
                   Board settings
                 </button>
                 <button onClick={() => show("help")}>Keyboard shortcuts</button>
-                <button
-                  onClick={() => {
-                    edit({});
-                    show("lane");
-                  }}
-                >
-                  <Plus />
-                  Add column
+                <button onClick={() => settings("Columns")}>
+                  <Columns3 />
+                  Manage columns
                 </button>
                 <a href={endpoint} download="board.json">
                   <Download />
@@ -675,7 +690,7 @@ function App({ initial, username }) {
                   labels: p.labels,
                   modules: p.modules,
                   priority: Object.keys(priorities),
-                  type: Object.keys(types),
+                  type: cardTypes(p),
                 }).map(([k, values]) => (
                   <Select
                     key={k}
@@ -691,33 +706,15 @@ function App({ initial, username }) {
                 </button>
               </>
             )}
-            {["settings", "modules", "labels", "lane"].includes(dialog) && (
+            {["modules", "labels"].includes(dialog) && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const name = draft.name.trim();
                   if (!name) return setError("Enter a name.");
-                  if (dialog === "settings") {
-                    if (progressLane(draft) === doneLane(draft))
-                      return setError(
-                        "Choose different columns for completed and in progress.",
-                      );
-                    return save({ ...draft, name });
-                  }
-                  const group = dialog === "lane" ? "lanes" : dialog;
-                  if (p[group].includes(name) && name !== draft.old)
+                  const group = dialog;
+                  if (p[group].includes(name))
                     return setError("Name already exists.");
-                  if (draft.old)
-                    return save({
-                      ...p,
-                      doneLane: doneLane(p) === draft.old ? name : doneLane(p),
-                      progressLane:
-                        progressLane(p) === draft.old ? name : progressLane(p),
-                      lanes: p.lanes.map((l) => (l === draft.old ? name : l)),
-                      items: p.items.map((i) =>
-                        i.lane === draft.old ? { ...i, lane: name } : i,
-                      ),
-                    });
                   await save({ ...p, [group]: [...p[group], name] });
                 }}
               >
@@ -725,47 +722,6 @@ function App({ initial, username }) {
                   Name
                   <input required autoFocus maxLength={48} {...field("name")} />
                 </label>
-                {dialog === "settings" && (
-                  <Appearance draft={draft} edit={edit} />
-                )}
-                {dialog === "lane" && draft.old && (
-                  <div className="actions">
-                    {p.lanes.indexOf(draft.old) > 0 && (
-                      <button type="button" onClick={() => moveLane(-1)}>
-                        <ArrowLeft />
-                        Move left
-                      </button>
-                    )}
-                    {p.lanes.indexOf(draft.old) < p.lanes.length - 1 && (
-                      <button type="button" onClick={() => moveLane(1)}>
-                        Move right
-                        <ArrowRight />
-                      </button>
-                    )}
-                  </div>
-                )}
-                {dialog === "lane" &&
-                  draft.old &&
-                  p.lanes.length > 1 &&
-                  !p.items.some((i) => i.lane === draft.old) && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        save({
-                          ...p,
-                          doneLane:
-                            doneLane(p) === draft.old ? undefined : doneLane(p),
-                          progressLane:
-                            progressLane(p) === draft.old
-                              ? undefined
-                              : progressLane(p),
-                          lanes: p.lanes.filter((l) => l !== draft.old),
-                        })
-                      }
-                    >
-                      Delete empty column
-                    </button>
-                  )}
                 <button className="primary">Save</button>
               </form>
             )}

@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { Notes, History, Dependencies } from "./details";
-import { removeItem, blocked, doneLane } from "./model";
+import {
+  removeItem,
+  blocked,
+  doneLane,
+  enabled,
+  cardTypes,
+  noun,
+} from "./model";
 import { Pin } from "lucide-react";
 import {
   Archive,
@@ -78,7 +85,8 @@ function Status({ index }) {
 }
 function Card({ item, project, open, drag, highlight, view, context, update }) {
   const [rename, setRename] = useState(false);
-  const visible = (name) => !view.fields.includes(name);
+  const visible = (name) =>
+    enabled(project, name) && !view.fields.includes(name);
   if (rename)
     return (
       <form
@@ -107,7 +115,7 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
         </div>
       </form>
     );
-  const Type = types[item.type],
+  const Type = Object.hasOwn(types, item.type) ? types[item.type] : Diamond,
     Priority = priorities[item.priority];
   return (
     <button
@@ -146,12 +154,21 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
       data-id={item.id}
     >
       <span className="meta">
-        <span title={item.type}>
-          <Type className={item.type} />
-        </span>
+        {visible("Type") && (
+          <span title={item.type}>
+            <Type
+              className={
+                Object.hasOwn(types, item.type) ? item.type : "Feature"
+              }
+            />
+            {!Object.hasOwn(types, item.type) && item.type}
+          </span>
+        )}
         {visible("ID") && project.key + "-" + item.id}
         {item.pinned && <Pin />}
-        {blocked(project, item) && <span className="blocked">Blocked</span>}
+        {enabled(project, "Dependencies") && blocked(project, item) && (
+          <span className="blocked">Blocked</span>
+        )}
         {visible("Priority") && (
           <span className="push" title={item.priority + " priority"}>
             <Priority className={item.priority} />
@@ -176,6 +193,15 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
               {l}
             </span>
           ))}
+        {project.options?.fields.map(
+          (f) =>
+            f.show &&
+            item.values?.[f.id] && (
+              <span className="chip" key={f.id}>
+                {f.name} {f.kind === "Checkbox" ? "✓" : item.values[f.id]}
+              </span>
+            ),
+        )}
         {visible("Due date") && item.due && (
           <span className="date">
             <CalendarDays />
@@ -258,11 +284,15 @@ export function ItemEditor({
             required
             maxLength={200}
             aria-label="Title"
-            placeholder="Item title"
+            placeholder={noun(p) + " title"}
             {...field("title")}
           />
-          <Notes draft={draft} edit={edit} field={field} />
-          <Dependencies p={p} draft={draft} edit={edit} />
+          {enabled(p, "Notes") && (
+            <Notes draft={draft} edit={edit} field={field} />
+          )}
+          {enabled(p, "Dependencies") && (
+            <Dependencies p={p} draft={draft} edit={edit} />
+          )}
           <label className="tick">
             <input
               type="checkbox"
@@ -273,35 +303,68 @@ export function ItemEditor({
           </label>
           <div className="grid">
             {choice("Status", "lane", p.lanes)}
-            {choice("Priority", "priority", Object.keys(priorities))}
-            {choice("Type", "type", Object.keys(types))}
-            {choice("Module", "module", p.modules, "No module")}
+            {enabled(p, "Priority") &&
+              choice("Priority", "priority", Object.keys(priorities))}
+            {enabled(p, "Type") && choice("Type", "type", cardTypes(p))}
+            {enabled(p, "Module") &&
+              choice("Module", "module", p.modules, "No module")}
           </div>
-          <label>
-            Due date
-            <input type="date" {...field("due")} />
-          </label>
-          Labels
-          <div className="choices">
-            {p.labels.map((l) => (
-              <button
-                key={l}
-                type="button"
-                className={draft.labels.includes(l) ? "active" : ""}
-                onClick={() =>
-                  edit({
-                    ...draft,
-                    labels: draft.labels.includes(l)
-                      ? draft.labels.filter((x) => x !== l)
-                      : [...draft.labels, l],
-                  })
-                }
-              >
-                {draft.labels.includes(l) && <Check />}
-                {l}
-              </button>
-            ))}
-          </div>
+          {p.options?.fields.map((f) => {
+            const value = draft.values?.[f.id] || "";
+            const checkbox = f.kind === "Checkbox";
+            return (
+              <label key={f.id} className={checkbox ? "tick" : ""}>
+                {f.name}
+                <input
+                  type={f.kind.toLowerCase()}
+                  maxLength={500}
+                  step={f.kind === "Number" ? "any" : undefined}
+                  {...(checkbox ? { checked: !!value } : { value })}
+                  onChange={(e) => {
+                    const next = checkbox
+                      ? e.target.checked
+                        ? "yes"
+                        : ""
+                      : e.target.value;
+                    const values = { ...draft.values, [f.id]: next };
+                    if (!next) delete values[f.id];
+                    edit({ ...draft, values });
+                  }}
+                />
+              </label>
+            );
+          })}
+          {enabled(p, "Due date") && (
+            <label>
+              Due date
+              <input type="date" {...field("due")} />
+            </label>
+          )}
+          {enabled(p, "Labels") && (
+            <>
+              Labels
+              <div className="choices">
+                {p.labels.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    className={draft.labels.includes(l) ? "active" : ""}
+                    onClick={() =>
+                      edit({
+                        ...draft,
+                        labels: draft.labels.includes(l)
+                          ? draft.labels.filter((x) => x !== l)
+                          : [...draft.labels, l],
+                      })
+                    }
+                  >
+                    {draft.labels.includes(l) && <Check />}
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <div className="actions">
             {existing && (
               <>
@@ -326,7 +389,7 @@ export function ItemEditor({
             )}
             <em />
             <button className="primary">
-              {existing ? "Save changes" : "Create item"}
+              {existing ? "Save changes" : "Create " + noun(p)}
             </button>
           </div>
         </>

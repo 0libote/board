@@ -5,8 +5,8 @@ import {
   activeItems,
   dashboard,
   changeGroup,
-  doneLane,
-  progressLane,
+  customValues,
+  plural,
 } from "./model";
 import { Select, IconButton, colors } from "./items";
 
@@ -123,21 +123,6 @@ export function Appearance({ draft, edit }) {
           </label>
         ))}
       </div>
-      <div className="grid">
-        <Select
-          label="Completed"
-          options={draft.lanes}
-          value={doneLane(draft)}
-          onChange={(v) => edit({ ...draft, doneLane: v })}
-        />
-        <Select
-          label="In progress"
-          options={draft.lanes}
-          empty="None"
-          value={progressLane(draft)}
-          onChange={(v) => edit({ ...draft, progressLane: v })}
-        />
-      </div>
       <button
         type="button"
         onClick={() => edit({ ...draft, theme: defaultTheme })}
@@ -171,7 +156,7 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
               <h3>
                 {name} <span className="count">{rows.length}</span>
               </h3>
-              {!rows.length && <small>No items</small>}
+              {!rows.length && <small>No {plural(p).toLowerCase()}</small>}
               {rows.map((i) => (
                 <button key={i.id} onClick={() => open(i)}>
                   <span>
@@ -350,7 +335,7 @@ export function Palette({ p, navigate, open, commands }) {
     entries.push({
       title: i.title,
       kind: p.key + "-" + i.id,
-      extra: [i.notes, i.module, ...i.labels].join(" "),
+      extra: [i.notes, i.module, ...i.labels, ...customValues(i)].join(" "),
       run: () => open(i),
     });
   const words = q.toLowerCase().trim().split(/\s+/);

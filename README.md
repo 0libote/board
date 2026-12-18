@@ -44,13 +44,23 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 - Add modules and labels with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
 - Reload to see changes made on another device. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
+### Customising your board
+
+Open **Board settings** from the sidebar or the board menu. Choose **Save changes** to apply your edits or **Cancel** to discard them.
+
+- **General** sets the board name, singular and plural card names, starting column, priority and Markdown notes template. Try Everyday, Reading, Content or Hiring as a starting point. When cards already exist, review the destination for each occupied column, including archived cards. A layout changes the current board and retains existing card data.
+- **Columns** controls names, colours, order and the columns used for progress tracking. Limits show a warning when the active count is over the limit. You can still move cards freely. Move all cards out before deleting a column.
+- **Card fields** lets you hide built-in fields, change types and add text, number, date or checkbox fields. Select **On card** to show values on the board. Clear all values before removing a field or changing its type.
+- **Appearance** previews themes, accent colours, icons and card styles.
+- **My view** controls grouping, layout, completed-column visibility and card details for this browser. Other settings apply across devices.
+
 ### Finding and organising work
 
 - **Home** shows unfinished tasks. This week runs through Sunday in your browser’s time zone. **Overview** shows progress by column. Board settings let you assign the completed and in-progress columns.
 - Click **Modules** or **Labels** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks.
 - Open **Board settings** for a live appearance preview. Save to share the theme across devices. Board options control grouping, visible card fields and completed-column visibility. These display choices, filters and sorting are local to each browser.
-- Click **Add item** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-label card appears once per label. Right-click a card for quick actions.
-- Existing tasks autosave after a pause. New tasks require **Create item**. Preview Markdown to tick checkboxes. Use **Blocked by** to link dependencies. Blocked is an indicator and does not prevent moving the task.
+- Click **Add card** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-label card appears once per label. Right-click a card for quick actions.
+- Existing tasks autosave after a pause. New tasks require **Create card**. Preview Markdown to tick checkboxes. Use **Blocked by** to link dependencies. Blocked is an indicator and does not prevent moving the task.
 - History begins with changes made after this upgrade. Restoring a field records another change. Permanent deletion also removes history. The JSON export contains the current board only. A database backup includes history.
 
 Press **Ctrl/⌘ K** or **/** for commands and board search, **N** to create an item, and **?** for shortcuts. With a card focused, use **F2** to rename, **Ctrl/⌘ [** or **Ctrl/⌘ ]** to move and **Ctrl/⌘ Enter** to complete.

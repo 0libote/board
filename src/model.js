@@ -99,3 +99,62 @@ export function dependents(items, id) {
     for (const child of edges.get(key) || []) connected.add(child);
   return connected;
 }
+
+export const builtinFields = [
+  "Type",
+  "Priority",
+  "Module",
+  "Labels",
+  "Due date",
+  "Dependencies",
+  "Notes",
+];
+export const defaultTypes = ["Task", "Bug", "Feature", "Improvement"];
+export const cardTypes = (p) => p.options?.types || defaultTypes;
+export const noun = (p) => p.options?.singular || "card";
+export const plural = (p) => p.options?.plural || "Cards";
+export const enabled = (p, k) => !p.options?.hidden.includes(k);
+export const customValues = (i) => Object.values(i.values || {});
+export function initialColumns(p) {
+  return p.lanes.map((name, id) => ({
+    id,
+    name,
+    original: name,
+    limit: p.options?.limits[name] || "",
+    color:
+      p.options?.colors[name] ||
+      ["#9893ae", "#edaa30", "#976ae7", "#36b581"][id % 4],
+  }));
+}
+export function layoutMapping(p, columns) {
+  return new Map(
+    p.lanes.map((lane, index) => [
+      lane,
+      columns[
+        lane === doneLane(p)
+          ? columns.length - 1
+          : lane === progressLane(p)
+            ? 1
+            : Math.min(index, columns.length - 2)
+      ].id,
+    ]),
+  );
+}
+export function applyColumns(p, columns, roles, mapping) {
+  const lanes = columns.map((c) => c.name.trim());
+  const mapped = new Map(columns.map((c, j) => [c.original, lanes[j]]));
+  const role = (id) => lanes[columns.findIndex((c) => c.id === id)];
+  if (mapping) for (const [lane, id] of mapping) mapped.set(lane, role(id));
+  const colors = Object.fromEntries(columns.map((c, j) => [lanes[j], c.color]));
+  const limits = Object.fromEntries(
+    columns.flatMap((c, j) => (c.limit ? [[lanes[j], Number(c.limit)]] : [])),
+  );
+  return {
+    ...p,
+    lanes,
+    doneLane: role(roles.done),
+    progressLane: role(roles.progress) || "",
+    options: { ...p.options, colors, limits, start: role(roles.start) },
+    items: p.items.map((i) => ({ ...i, lane: mapped.get(i.lane) })),
+  };
+}

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Plus, Ellipsis, ChevronDown, ChevronRight } from "lucide-react";
 import { Card, Status, IconButton, priorities, Select } from "./items";
-import { doneLane, progressLane } from "./model";
+import { doneLane, progressLane, noun, cardTypes } from "./model";
 
 export function useView(p) {
   const key = p.key;
@@ -18,6 +18,7 @@ export function useView(p) {
     ...views[key],
   };
   view.filter = { ...view.filter };
+  if (!cardTypes(p).includes(view.filter.type)) delete view.filter.type;
   if (!p.lanes.includes(view.filter.lane)) delete view.filter.lane;
   for (const group of ["modules", "labels"])
     if (!p[group].includes(view.filter[group])) delete view.filter[group];
@@ -50,24 +51,27 @@ export function Display({ view, change }) {
       </label>
       <div>Show on cards</div>
       <div className="choices">
-        {["ID", "Priority", "Labels", "Due date", "Module"].map((name) => (
-          <label key={name} className="tick">
-            <input
-              type="checkbox"
-              checked={!view.fields.includes(name)}
-              onChange={(e) =>
-                change({
-                  fields: e.target.checked
-                    ? view.fields.filter((f) => f !== name)
-                    : [...view.fields, name],
-                })
-              }
-            />
-            {name}
-          </label>
-        ))}
+        {["ID", "Type", "Priority", "Labels", "Due date", "Module"].map(
+          (name) => (
+            <label key={name} className="tick">
+              <input
+                type="checkbox"
+                checked={!view.fields.includes(name)}
+                onChange={(e) =>
+                  change({
+                    fields: e.target.checked
+                      ? view.fields.filter((f) => f !== name)
+                      : [...view.fields, name],
+                  })
+                }
+              />
+              {name}
+            </label>
+          ),
+        )}
       </div>
       <button
+        type="button"
         onClick={() =>
           change({ collapsed: [], fields: [], group: "None", hideDone: false })
         }
@@ -145,6 +149,10 @@ export function Board({
           )
             return null;
           const items = shown.filter((i) => i.lane === lane && belongs(i, g));
+          const limit = p.options?.limits[lane];
+          const total = p.items.filter(
+            (i) => i.lane === lane && !i.archived,
+          ).length;
           const closed = collapsed.includes(lane);
           const active = dragging && target?.lane === lane && target.g === g;
           const key = JSON.stringify([lane, g]);
@@ -179,19 +187,36 @@ export function Board({
                     })
                   }
                 >
-                  <Status
-                    index={
-                      lane === doneLane(p)
-                        ? 3
-                        : lane === progressLane(p)
-                          ? 1
-                          : index === 2
-                            ? 2
-                            : 0
-                    }
-                  />
+                  {p.options?.colors[lane] ? (
+                    <i style={{ background: p.options.colors[lane] }} />
+                  ) : (
+                    <Status
+                      index={
+                        lane === doneLane(p)
+                          ? 3
+                          : lane === progressLane(p)
+                            ? 1
+                            : index === 2
+                              ? 2
+                              : 0
+                      }
+                    />
+                  )}
                   {lane}
-                  <span className="count">{items.length}</span>
+                  <span
+                    className={
+                      limit && !archive && total > limit
+                        ? "count excess"
+                        : "count"
+                    }
+                    title={
+                      limit && !archive
+                        ? total + " active cards, limit " + limit
+                        : undefined
+                    }
+                  >
+                    {limit && !archive ? total + "/" + limit : items.length}
+                  </span>
                   {closed ? <ChevronRight /> : <ChevronDown />}
                 </button>
                 <em />
@@ -264,7 +289,7 @@ export function Board({
                     ) : (
                       <button className="add" onClick={() => start(key)}>
                         <Plus />
-                        Add item
+                        Add {noun(p)}
                       </button>
                     ))}
                 </>

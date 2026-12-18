@@ -2,14 +2,54 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
 import { isDeepStrictEqual } from "node:util";
-import { hasCycle, complete, doneLane, progressLane } from "./src/model.js";
+import {
+  hasCycle,
+  complete,
+  doneLane,
+  progressLane,
+  cardTypes,
+  builtinFields,
+} from "./src/model.js";
 const name = z.string().trim().min(1).max(200);
+const fieldId = z.string().regex(/^f[a-z0-9-]{1,60}$/);
+const short = name.max(40);
+const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+const options = z.object({
+  singular: short,
+  plural: short,
+  start: name,
+  types: z
+    .array(short)
+    .min(1)
+    .refine((values) => new Set(values).size === values.length),
+  priority: z.enum(["None", "Low", "Medium", "High", "Urgent"]),
+  hidden: z.array(z.enum(builtinFields)),
+  template: z.string().max(10000),
+  limits: z.record(name, z.int().min(1).max(9999)),
+  colors: z.record(name, color),
+  fields: z
+    .array(
+      z.object({
+        id: fieldId,
+        name: short,
+        kind: z.enum(["Text", "Number", "Date", "Checkbox"]),
+        show: z.boolean(),
+      }),
+    )
+    .max(30)
+    .refine(
+      (fields) =>
+        new Set(fields.map((f) => f.id)).size === fields.length &&
+        new Set(fields.map((f) => f.name.toLowerCase())).size === fields.length,
+    ),
+});
 const task = z.object({
   id: z.int().positive(),
   title: name,
   notes: z.string().max(50000),
   lane: name,
-  type: z.enum(["Task", "Bug", "Feature", "Improvement"]),
+  type: name,
+  values: z.record(fieldId, z.string().max(500)).optional(),
   priority: z.enum(["None", "Low", "Medium", "High", "Urgent"]),
   labels: z.array(name),
   module: z.string(),
@@ -28,6 +68,7 @@ const project = z
     name,
     key: z.string().regex(/^[A-Z0-9]{1,8}$/),
     archived: z.boolean().optional(),
+    options: options.optional(),
     doneLane: name.optional(),
     progressLane: z.string().optional(),
     theme: z
@@ -60,6 +101,7 @@ const project = z
   })
   .refine(
     (p) =>
+      (!p.options || p.lanes.includes(p.options.start)) &&
       (!p.doneLane || p.lanes.includes(p.doneLane)) &&
       (!p.progressLane || p.lanes.includes(p.progressLane)) &&
       !hasCycle(p.items) &&
@@ -67,6 +109,10 @@ const project = z
       p.items.every(
         (i) =>
           i.id < p.next &&
+          cardTypes(p).includes(i.type) &&
+          Object.keys(i.values || {}).every((id) =>
+            p.options?.fields.some((f) => f.id === id),
+          ) &&
           p.lanes.includes(i.lane) &&
           (!i.module || p.modules.includes(i.module)) &&
           i.labels.every((l) => p.labels.includes(l)),
@@ -247,7 +293,8 @@ export function workspace(path) {
             )
             .map(([k, v]) => [
               k,
-              prior[k] ?? (k === "blockedBy" ? [] : false),
+              prior[k] ??
+                (k === "blockedBy" ? [] : k === "values" ? {} : false),
               v,
             ])
         : [["created", null, i.title]];
