@@ -79,23 +79,16 @@ export function day(date = new Date()) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
-export function dashboard(projects, now = new Date()) {
+export function dashboard(p, now = new Date()) {
   const end = new Date(now);
   end.setDate(now.getDate() + ((7 - now.getDay()) % 7));
-  const rows = projects
-    .filter((p) => !p.archived)
-    .flatMap((p) =>
-      activeItems(p)
-        .filter((i) => !complete(p, i))
-        .map((i) => ({ p, i })),
-    )
-    .sort((a, b) => (a.i.due || "z").localeCompare(b.i.due || "z"));
+  const rows = activeItems(p)
+    .filter((i) => !complete(p, i))
+    .sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
   return {
-    Overdue: rows.filter(({ i }) => i.due && i.due < day(now)),
-    "Due this week": rows.filter(
-      ({ i }) => i.due >= day(now) && i.due <= day(end),
-    ),
-    "In progress": rows.filter(({ p, i }) => i.lane === progressLane(p)),
+    Overdue: rows.filter((i) => i.due && i.due < day(now)),
+    "Due this week": rows.filter((i) => i.due >= day(now) && i.due <= day(end)),
+    "In progress": rows.filter((i) => i.lane === progressLane(p)),
   };
 }
 

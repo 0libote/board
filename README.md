@@ -11,13 +11,13 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open [localhost:8080](http://localhost:8080) and choose your username and a password. Then create your first project or explore the example board. Use **Sign out** in the sidebar on shared devices. Sessions expire after 30 days.
+Open [localhost:8080](http://localhost:8080) and choose your username and a password. Open your board and add your first task. Use **Sign out** in the sidebar on shared devices. Sessions expire after 30 days.
 
 Compose binds to loopback by default. **Complete setup before exposing a fresh installation to other devices.** The first visitor can create the sole owner account.
 
 ### Upgrading from the browser password prompt
 
-Keep the existing volume and complete registration before allowing other devices to connect. Choose a new username and password. Existing projects stay in place. Once registered, only the owner can sign in. SQLite backups include the account and sessions, so keep them private.
+Keep the existing volume and complete registration before allowing other devices to connect. Choose a new username and password. Existing work is combined into one board. Once registered, only the owner can sign in. SQLite backups include the account and sessions, so keep them private.
 
 ### Access from another device
 
@@ -39,23 +39,26 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 
 ## Using Board
 
-- Start with the sample Product Studio board or open the project dropdown and choose **New project**. You can delete the sample in its project settings once you have another project.
+- Each installation has one board. Rename it in **Board settings** and use modules and labels to organise work.
 - Drag cards between columns or open an item and change its status. Manual drag resets sorting. Add columns from the board menu and rename them from each column menu.
-- Add modules and labels with the sidebar plus buttons. Search and filters apply to the current project. Open an item to edit, archive, restore or delete it.
+- Add modules and labels with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
 - Reload to see changes made on another device. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
 ### Finding and organising work
 
-- **Home** shows unfinished items across active projects. This week runs through Sunday in your browser’s time zone. **Overview** shows progress by column. Project settings let you assign the completed and in-progress columns.
-- Click **Modules** or **Labels** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks. Use the project picker to reorder or archive projects.
-- Open **Project settings** for a live appearance preview. Save to share the theme across devices. Board options control grouping, visible card fields and completed-column visibility. These display choices, filters and sorting are local to each browser.
+- **Home** shows unfinished tasks. This week runs through Sunday in your browser’s time zone. **Overview** shows progress by column. Board settings let you assign the completed and in-progress columns.
+- Click **Modules** or **Labels** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks.
+- Open **Board settings** for a live appearance preview. Save to share the theme across devices. Board options control grouping, visible card fields and completed-column visibility. These display choices, filters and sorting are local to each browser.
 - Click **Add item** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-label card appears once per label. Right-click a card for quick actions.
-- Existing tasks autosave after a pause. New tasks require **Create item**. Preview Markdown to tick checkboxes. Use **Blocked by** to link dependencies within a project. Blocked is an indicator and does not prevent moving the task.
-- History begins with changes made after this upgrade. Restoring a field records another change. Permanent deletion also removes history. The JSON export contains current projects only. A database backup includes history.
+- Existing tasks autosave after a pause. New tasks require **Create item**. Preview Markdown to tick checkboxes. Use **Blocked by** to link dependencies. Blocked is an indicator and does not prevent moving the task.
+- History begins with changes made after this upgrade. Restoring a field records another change. Permanent deletion also removes history. The JSON export contains the current board only. A database backup includes history.
 
-Press **Ctrl/⌘ K** or **/** for commands and cross-project search, **N** to create an item, and **?** for shortcuts. With a card focused, use **F2** to rename, **Ctrl/⌘ [** or **Ctrl/⌘ ]** to move and **Ctrl/⌘ Enter** to complete.
+Press **Ctrl/⌘ K** or **/** for commands and board search, **N** to create an item, and **?** for shortcuts. With a card focused, use **F2** to rename, **Ctrl/⌘ [** or **Ctrl/⌘ ]** to move and **Ctrl/⌘ Enter** to complete.
 
 ## Data and upgrades
+
+The first single-board startup combines older multi-project databases into the first active non-demo board. Other tasks receive new IDs, with dependencies and history remapped. Tasks from archived projects stay archived. An untouched Product Studio demo is skipped when another active board exists. SQLite retains the original workspace in the `before_single_board` table. Back up the database before upgrading.
+
 
 The named volume `board-data` holds `/data/board.sqlite`. Run `docker compose up -d --build` after updating the source. Normal restarts and `docker compose down` retain data. **Adding `-v` to down deletes the volume.**
 

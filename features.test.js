@@ -9,9 +9,11 @@ import {
   dependents,
 } from "./src/model.js";
 
+import { previousDatabase } from "./fixture.js";
 function fixture(t) {
-  const store = workspace(":memory:");
+  const store = workspace(previousDatabase(t));
   t.after(() => store.close());
+
   return store;
 }
 test("task history records committed changes and completion only, including restore", (t) => {
@@ -78,7 +80,7 @@ test("label and module management preserves archived assignments and updates col
   assert.equal(saved.items[0].module, "");
   assert.equal(saved.labelColors.New, "#cccccc");
 });
-test("Home respects local week boundaries, column roles, archived items and projects", () => {
+test("Home respects local week boundaries, column roles, and archived items", () => {
   const p = {
     lanes: ["Finished", "Next", "Active"],
     doneLane: "Finished",
@@ -91,12 +93,9 @@ test("Home respects local week boundaries, column roles, archived items and proj
       { id: 5, lane: "Next", due: "2026-12-17", archived: true },
     ],
   };
-  const groups = dashboard(
-    [p, { ...p, archived: true }],
-    new Date(2026, 11, 19, 23),
-  );
+  const groups = dashboard(p, new Date(2026, 11, 19, 23));
   assert.deepEqual(
-    Object.values(groups).map((rows) => rows.map(({ i }) => i.id)),
+    Object.values(groups).map((rows) => rows.map((i) => i.id)),
     [[1], [2], [1]],
   );
 });

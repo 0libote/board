@@ -1,17 +1,5 @@
 import React, { useState } from "react";
-import {
-  ArrowUp,
-  ArrowDown,
-  Archive,
-  RotateCcw,
-  Plus,
-  Pencil,
-  Trash2,
-  ChevronRight,
-  Box,
-  Mountain,
-  Check,
-} from "lucide-react";
+import { Plus, Pencil, Trash2, ChevronRight, Box, Check } from "lucide-react";
 import {
   complete,
   activeItems,
@@ -75,7 +63,7 @@ export function Appearance({ draft, edit }) {
           onChange={(v) => set("density", v)}
         />
         <label>
-          Project icon
+          Board icon
           <input
             value={theme.icon}
             maxLength={20}
@@ -170,17 +158,7 @@ function Progress({ p, items }) {
     </>
   );
 }
-export function Dashboard({
-  p,
-  projects,
-  page,
-  visit,
-  navigate,
-  open,
-  save,
-  show,
-  edit,
-}) {
+export function Dashboard({ p, page, navigate, open, save, show, edit }) {
   const [editing, setEditing] = useState(null);
   const items = activeItems(p);
   if (page === "Home")
@@ -188,23 +166,17 @@ export function Dashboard({
       <div className="dashboard">
         <h1>Home</h1>
         <div className="panels">
-          {Object.entries(dashboard(projects)).map(([name, rows]) => (
+          {Object.entries(dashboard(p)).map(([name, rows]) => (
             <section key={name}>
               <h3>
                 {name} <span className="count">{rows.length}</span>
               </h3>
               {!rows.length && <small>No items</small>}
-              {rows.map(({ p: x, i }) => (
-                <button
-                  key={x.key + i.id.toString().padStart(16, "0")}
-                  onClick={() => {
-                    visit(x.key);
-                    open(i);
-                  }}
-                >
+              {rows.map((i) => (
+                <button key={i.id} onClick={() => open(i)}>
                   <span>
                     <small>
-                      {x.key}-{i.id} · {x.name}
+                      {p.key}-{i.id}
                     </small>
                     {i.title}
                   </span>
@@ -215,23 +187,10 @@ export function Dashboard({
             </section>
           ))}
         </div>
-        <h2>Projects</h2>
-        <div className="panels">
-          {projects
-            .filter((x) => !x.archived)
-            .map((x) => (
-              <button
-                className="summary"
-                key={x.key}
-                onClick={() => visit(x.key)}
-              >
-                <b>
-                  {x.theme?.icon} {x.name}
-                </b>
-                <Progress p={x} items={activeItems(x)} />
-              </button>
-            ))}
-        </div>
+        <section>
+          <h3>Board progress</h3>
+          <Progress p={p} items={items} />
+        </section>
       </div>
     );
   if (page === "Overview")
@@ -370,60 +329,7 @@ export function Dashboard({
     </div>
   );
 }
-export function Projects({ projects, visit, commit, create }) {
-  function move(index, delta) {
-    const next = projects.slice();
-    next.splice(index + delta, 0, ...next.splice(index, 1));
-    commit(next);
-  }
-  return (
-    <>
-      {projects.map((x, j) => (
-        <div key={x.key} className="actions">
-          <button disabled={x.archived} onClick={() => visit(x.key)}>
-            {x.theme?.icon || <Mountain />}
-            {x.name}
-            {x.archived && " (archived)"}
-          </button>
-          <em />
-          {j > 0 && (
-            <IconButton
-              icon={ArrowUp}
-              label="Move up"
-              onClick={() => move(j, -1)}
-            />
-          )}
-          {j < projects.length - 1 && (
-            <IconButton
-              icon={ArrowDown}
-              label="Move down"
-              onClick={() => move(j, 1)}
-            />
-          )}
-          {(x.archived ||
-            projects.some((y) => !y.archived && x.key !== y.key)) && (
-            <IconButton
-              icon={x.archived ? RotateCcw : Archive}
-              label={x.archived ? "Restore project" : "Archive project"}
-              onClick={() =>
-                commit(
-                  projects.map((y) =>
-                    x === y ? { ...x, archived: !x.archived } : y,
-                  ),
-                )
-              }
-            />
-          )}
-        </div>
-      ))}
-      <button onClick={create}>
-        <Plus />
-        New project
-      </button>
-    </>
-  );
-}
-export function Palette({ projects, visit, open, commands }) {
+export function Palette({ p, navigate, open, commands }) {
   const [q, set] = useState("");
   const [index, select] = useState(0);
   const entries = Object.entries(commands).map(([title, run]) => ({
@@ -431,28 +337,22 @@ export function Palette({ projects, visit, open, commands }) {
     run,
     kind: "Command",
   }));
-  for (const p of projects.filter((p) => !p.archived)) {
-    entries.push({ title: p.name, kind: p.key, run: () => visit(p.key) });
-    for (const group of ["modules", "labels"])
-      for (const v of p[group])
-        entries.push({
-          title: v,
-          kind: p.name + " · " + group,
-          run: () => {
-            visit(p.key, { [group]: v });
-          },
-        });
-    for (const i of activeItems(p))
+  for (const group of ["modules", "labels"])
+    for (const v of p[group])
       entries.push({
-        title: i.title,
-        kind: p.key + "-" + i.id + " · " + p.name,
-        extra: [i.notes, i.module, ...i.labels].join(" "),
+        title: v,
+        kind: group,
         run: () => {
-          visit(p.key);
-          open(i);
+          navigate("Work items", { [group]: v });
         },
       });
-  }
+  for (const i of activeItems(p))
+    entries.push({
+      title: i.title,
+      kind: p.key + "-" + i.id,
+      extra: [i.notes, i.module, ...i.labels].join(" "),
+      run: () => open(i),
+    });
   const words = q.toLowerCase().trim().split(/\s+/);
   const hits = entries
     .filter((e) =>
@@ -465,7 +365,7 @@ export function Palette({ projects, visit, open, commands }) {
     <>
       <input
         autoFocus
-        placeholder="Search all projects or run a command"
+        placeholder="Search this board or run a command"
         value={q}
         onChange={(e) => {
           set(e.target.value);

@@ -118,8 +118,7 @@
   color: #433d53;
   text-transform: none;
 }
-.account input,
-.start-choice {
+.account input {
   border: 1px solid #ddd9e6;
   border-radius: 10px;
   width: 100%;
@@ -177,19 +176,6 @@
 }
 .steps span.filled {
   background: #7857dc;
-}
-.start-choice {
-  margin-bottom: 12px;
-  gap: 14px;
-  font-weight: 600;
-  font-size: 14px;
-  padding: 16px;
-}
-.start-choice svg {
-  color: #7451c8;
-}
-.start-choice svg:last-child {
-  margin-left: auto;
 }
 @media (max-width: 720px) {
   .welcome {

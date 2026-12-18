@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
-import { hasCycle, complete } from "./src/model.js";
+import { isDeepStrictEqual } from "node:util";
+import { hasCycle, complete, doneLane, progressLane } from "./src/model.js";
 const name = z.string().trim().min(1).max(200);
 const task = z.object({
   id: z.int().positive(),
@@ -73,10 +74,19 @@ const project = z
   );
 const schema = z
   .array(project)
-  .min(1)
-  .refine((ps) => ps.some((p) => !p.archived) && unique(ps.map((p) => p.key)));
+  .length(1)
+  .refine(([p]) => p && !p.archived);
+const blank = {
+  name: "My board",
+  key: "TASK",
+  next: 1,
+  items: [],
+  modules: [],
+  labels: [],
+  lanes: ["Backlog", "In progress", "In review", "Done"],
+};
 
-function example() {
+export function legacyExample(now = Date.now()) {
   const labels = [
     "Design",
     "Frontend",
@@ -119,7 +129,7 @@ function example() {
         labels: tags.map((i) => labels[i]),
         module: modules[m],
         due: days
-          ? new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+          ? new Date(now + days * 86400000).toISOString().slice(0, 10)
           : "",
         notes: "",
         archived: false,
@@ -128,55 +138,133 @@ function example() {
   ];
 }
 
+function untouchedExample(p, db) {
+  if (p.key !== "PRO" || p.name !== "Product Studio" || !p.items[0]?.due)
+    return false;
+  const start = Date.parse(p.items[0].due) - 4 * 86400000;
+  if (!Number.isFinite(start)) return false;
+  const [example] = legacyExample(start);
+  return (
+    isDeepStrictEqual({ ...p, next: 25 }, example) &&
+    !db.prepare("SELECT 1 FROM history WHERE project=?").get(p.key)
+  );
+}
+
+function consolidate(db) {
+  const row = db.prepare("SELECT projects FROM workspace WHERE id=1").get();
+  const projects = JSON.parse(row.projects);
+  if (projects.length === 1) return projects[0].key;
+  const board =
+    projects.find((p) => !p.archived && !untouchedExample(p, db)) ||
+    projects.find((p) => !p.archived);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS before_single_board AS SELECT * FROM workspace",
+    );
+    for (const source of projects) {
+      if (source === board || untouchedExample(source, db)) continue;
+      const ids = new Map(source.items.map((i) => [i.id, board.next++]));
+      const remap = (links) => links.map((id) => ids.get(id)).filter(Boolean);
+      const lane = (name) =>
+        name === doneLane(source)
+          ? doneLane(board)
+          : name === progressLane(source) && progressLane(board)
+            ? progressLane(board)
+            : name;
+      for (const name of source.lanes)
+        if (!board.lanes.includes(lane(name))) board.lanes.push(lane(name));
+      for (const group of ["labels", "modules"])
+        board[group] = [...new Set([...board[group], ...source[group]])];
+      if (source.labelColors)
+        board.labelColors = { ...source.labelColors, ...board.labelColors };
+      for (const i of source.items) {
+        const id = ids.get(i.id);
+        board.items.push({
+          ...i,
+          id,
+          lane: lane(i.lane),
+          archived: i.archived || !!source.archived,
+          blockedBy: i.blockedBy && remap(i.blockedBy),
+        });
+        const rows = db
+          .prepare("SELECT * FROM history WHERE project=? AND item=?")
+          .all(source.key, i.id);
+        for (const event of rows) {
+          const changes = JSON.parse(event.changes).map(([field, a, b]) =>
+            field === "blockedBy"
+              ? [field, remap(a), remap(b)]
+              : field === "lane"
+                ? [field, lane(a), lane(b)]
+                : [field, a, b],
+          );
+          db.prepare("INSERT INTO history VALUES(?,?,?,?,?)").run(
+            board.key,
+            id,
+            event.revision,
+            event.at,
+            JSON.stringify(changes),
+          );
+        }
+      }
+    }
+    const json = JSON.stringify(schema.parse([board]));
+    db.prepare(
+      "UPDATE workspace SET projects=?,revision=revision+1 WHERE id=1",
+    ).run(json);
+    db.exec("COMMIT");
+    return board.key;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
 export function workspace(path) {
   const db = new DatabaseSync(path);
   db.exec(
     "CREATE TABLE IF NOT EXISTS workspace (id INTEGER PRIMARY KEY, revision INTEGER, projects TEXT)",
   );
   db.prepare("INSERT OR IGNORE INTO workspace VALUES (1,0,?)").run(
-    JSON.stringify(example()),
+    JSON.stringify([blank]),
   );
   db.exec(
     "CREATE TABLE IF NOT EXISTS history (project TEXT, item INTEGER, revision INTEGER, at TEXT, changes TEXT, PRIMARY KEY(project,item,revision))",
   );
+  const boardKey = consolidate(db);
   const record = db.prepare("INSERT INTO history VALUES(?,?,?,?,?)");
-  function log(before, projects, revision) {
+  function log(old, p, revision) {
     const at = new Date().toISOString();
-    for (const old of before)
-      if (!projects.some((p) => p.key === old.key))
-        db.prepare("DELETE FROM history WHERE project=?").run(old.key);
-    for (const p of projects) {
-      const old = before.find((x) => x.key === p.key);
-      const previous = new Map(old?.items.map((i) => [i.id, i]));
-      for (const i of p.items) {
-        const prior = previous.get(i.id);
-        previous.delete(i.id);
-        const changes = prior
-          ? Object.entries(i)
-              .filter(
-                ([k, v]) =>
-                  k !== "id" && JSON.stringify(prior[k]) !== JSON.stringify(v),
-              )
-              .map(([k, v]) => [
-                k,
-                prior[k] ?? (k === "blockedBy" ? [] : false),
-                v,
-              ])
-          : [["created", null, i.title]];
-        if (complete(p, i) !== Boolean(prior && complete(old, prior)))
-          changes.push(["completed", !complete(p, i), complete(p, i)]);
-        if (changes.length)
-          record.run(p.key, i.id, revision, at, JSON.stringify(changes));
-      }
-      for (const id of previous.keys())
-        db.prepare("DELETE FROM history WHERE project=? AND item=?").run(
-          p.key,
-          id,
-        );
+    const previous = new Map(old.items.map((i) => [i.id, i]));
+    for (const i of p.items) {
+      const prior = previous.get(i.id);
+      previous.delete(i.id);
+      const changes = prior
+        ? Object.entries(i)
+            .filter(
+              ([k, v]) =>
+                k !== "id" && JSON.stringify(prior[k]) !== JSON.stringify(v),
+            )
+            .map(([k, v]) => [
+              k,
+              prior[k] ?? (k === "blockedBy" ? [] : false),
+              v,
+            ])
+        : [["created", null, i.title]];
+      if (complete(p, i) !== Boolean(prior && complete(old, prior)))
+        changes.push(["completed", !complete(p, i), complete(p, i)]);
+      if (changes.length)
+        record.run(p.key, i.id, revision, at, JSON.stringify(changes));
     }
+    for (const id of previous.keys())
+      db.prepare("DELETE FROM history WHERE project=? AND item=?").run(
+        p.key,
+        id,
+      );
   }
   return {
     history(key, id) {
+      if (key !== boardKey) return [];
       return db
         .prepare(
           "SELECT at,changes FROM history WHERE project=? AND item=? ORDER BY revision DESC",
@@ -207,7 +295,12 @@ export function workspace(path) {
           db.exec("ROLLBACK");
           return 409;
         }
-        log(JSON.parse(before.projects), projects, revision + 1);
+        const previous = JSON.parse(before.projects);
+        if (previous[0].key !== projects[0].key) {
+          db.exec("ROLLBACK");
+          return 422;
+        }
+        log(previous[0], projects[0], revision + 1);
         db.prepare(
           "UPDATE workspace SET projects=?, revision=revision+1 WHERE id=1",
         ).run(json);

@@ -178,7 +178,11 @@ main header {
   border-bottom: 1px solid #73678e20;
   gap: 11px;
 }
-.project {
+.board-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
   font-size: 15px;
   padding: 5px;
   margin-left: -5px;
@@ -198,8 +202,7 @@ b {
 .mark svg {
   stroke-width: 2.3;
 }
-.crumb,
-.project > svg {
+.crumb {
   width: 14px;
   color: #868197;
 }

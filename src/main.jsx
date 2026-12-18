@@ -1,4 +1,4 @@
-import { Appearance, Dashboard, Projects, Palette, themeProps } from "./pages";
+import { Appearance, Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
 import { doneLane, progressLane } from "./model";
 import {
@@ -49,12 +49,9 @@ import {
 import "./features.css";
 const endpoint = "/api/workspace";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
-function App({ initial, createProject, username }) {
+function App({ initial, username }) {
   const [data, setData] = useState(initial);
-  const [key, setKey] = useState(localStorage.project);
-  const p =
-    data.projects.find((x) => x.key === key && !x.archived) ||
-    data.projects.find((x) => !x.archived);
+  const [p] = data.projects;
   const [view, change] = useView(p);
   const { list, filter, sort } = view;
   const setList = (list) => change({ list }),
@@ -64,7 +61,7 @@ function App({ initial, createProject, username }) {
   const [sidebar, setSidebar] = useState(innerWidth > 760);
   const [query, search] = useState("");
   const [folded, fold] = useState([]);
-  const [dialog, setDialog] = useState(createProject ? "create" : null);
+  const [dialog, setDialog] = useState(null);
   function show(value) {
     setError("");
     setDialog(value);
@@ -135,24 +132,9 @@ function App({ initial, createProject, username }) {
     show(null);
     if (innerWidth <= 760) setSidebar(false);
   }
-  function switchTo(k, scope) {
-    if (scope) change({ filter: scope }, k);
-    localStorage.project = k;
-    setKey(k);
-    setPage("Work items");
-    search("");
-    show(null);
-    if (innerWidth <= 760) setSidebar(false);
-  }
-  async function save(project, remove = false, stay = false, all = null) {
+  async function save(board, stay = false) {
     if (busy) return;
-    const projects =
-      all ??
-      (remove
-        ? data.projects.filter((x) => x.key !== project.key)
-        : data.projects.some((x) => x.key === project.key)
-          ? data.projects.map((x) => (x.key === project.key ? project : x))
-          : [...data.projects, project]);
+    const projects = [board];
     setAuto(stay);
     setBusy(true);
     try {
@@ -176,10 +158,7 @@ function App({ initial, createProject, username }) {
       setData({ projects, revision: data.revision + 1 });
       if (stay) return true;
       show(null);
-      if (!projects.some((x) => !x.archived && x.key === p.key))
-        switchTo(projects.find((x) => !x.archived).key);
-      else if (project.key !== p.key) switchTo(project.key);
-      else if (dialog === "item" && !existing) navigate("Work items");
+      if (dialog === "item" && !existing) navigate("Work items");
       return true;
     } catch (e) {
       setError(e.message);
@@ -219,7 +198,6 @@ function App({ initial, createProject, username }) {
             ? [item, ...p.items]
             : p.items.map((i) => (i.id === item.id ? item : i)),
       },
-      false,
       stay,
     );
   }
@@ -269,14 +247,9 @@ function App({ initial, createProject, username }) {
     edit(p);
     show("settings");
   };
-  const create = () => {
-    edit({});
-    show("create");
-  };
   const commands = {
     "New item": () => add(),
-    "New project": create,
-    "Project settings": settings,
+    "Board settings": settings,
     "Board options": () => show("options"),
     "Keyboard shortcuts": () => show("help"),
     ...Object.fromEntries(
@@ -435,7 +408,7 @@ function App({ initial, createProject, username }) {
             <footer>
               <button onClick={settings}>
                 <Settings />
-                Project settings
+                Board settings
               </button>
               <button
                 onClick={async () => {
@@ -465,11 +438,10 @@ function App({ initial, createProject, username }) {
               onClick={() => setSidebar(true)}
             />
           )}
-          <button className="project" onClick={() => show("projects")}>
+          <div className="board-name">
             <span className="mark">{p.theme?.icon || <Mountain />}</span>
             <b>{p.name}</b>
-            <ChevronDown />
-          </button>
+          </div>
           <ChevronRight className="crumb" />
           <span className="page">{page}</span>
           {["Work items", "Archive"].includes(page) && (
@@ -489,9 +461,7 @@ function App({ initial, createProject, username }) {
           <Dashboard
             key={page + p.key}
             p={p}
-            projects={data.projects}
             page={page}
-            visit={switchTo}
             navigate={navigate}
             open={open}
             save={save}
@@ -583,12 +553,10 @@ function App({ initial, createProject, username }) {
             <header>
               {{
                 item: existing ? p.key + "-" + draft.id : "New work item",
-                projects: "Projects",
                 palette: "Quick find",
                 help: "Keyboard shortcuts",
                 context: p.key + "-" + draft.id,
-                settings: "Project settings",
-                create: "New project",
+                settings: "Board settings",
                 modules: "Add module",
                 labels: "Add label",
                 filter: "Filter items",
@@ -619,18 +587,10 @@ function App({ initial, createProject, username }) {
                 save={save}
               />
             )}
-            {dialog === "projects" && (
-              <Projects
-                projects={data.projects}
-                visit={switchTo}
-                commit={(projects) => save(p, false, false, projects)}
-                create={create}
-              />
-            )}
             {dialog === "palette" && (
               <Palette
-                projects={data.projects}
-                visit={switchTo}
+                p={p}
+                navigate={navigate}
                 open={open}
                 commands={commands}
               />
@@ -677,7 +637,7 @@ function App({ initial, createProject, username }) {
                 <Display view={view} change={change} />
                 <button onClick={settings}>
                   <Settings />
-                  Project settings
+                  Board settings
                 </button>
                 <button onClick={() => show("help")}>Keyboard shortcuts</button>
                 <button
@@ -731,9 +691,7 @@ function App({ initial, createProject, username }) {
                 </button>
               </>
             )}
-            {["settings", "create", "modules", "labels", "lane"].includes(
-              dialog,
-            ) && (
+            {["settings", "modules", "labels", "lane"].includes(dialog) && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -745,20 +703,6 @@ function App({ initial, createProject, username }) {
                         "Choose different columns for completed and in progress.",
                       );
                     return save({ ...draft, name });
-                  }
-                  if (dialog === "create") {
-                    const key = draft.key.toUpperCase();
-                    if (data.projects.some((x) => x.key === key))
-                      return setError("Project key already exists.");
-                    return save({
-                      name,
-                      key,
-                      next: 1,
-                      items: [],
-                      labels: [],
-                      modules: [],
-                      lanes: ["Backlog", "In progress", "In review", "Done"],
-                    });
                   }
                   const group = dialog === "lane" ? "lanes" : dialog;
                   if (p[group].includes(name) && name !== draft.old)
@@ -781,17 +725,6 @@ function App({ initial, createProject, username }) {
                   Name
                   <input required autoFocus maxLength={48} {...field("name")} />
                 </label>
-                {dialog === "create" && (
-                  <label>
-                    Project key
-                    <input
-                      required
-                      pattern="[a-zA-Z0-9]{1,8}"
-                      placeholder="WEB"
-                      {...field("key")}
-                    />
-                  </label>
-                )}
                 {dialog === "settings" && (
                   <Appearance draft={draft} edit={edit} />
                 )}
@@ -811,18 +744,6 @@ function App({ initial, createProject, username }) {
                     )}
                   </div>
                 )}
-                {dialog === "settings" &&
-                  data.projects.filter((x) => !x.archived).length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        confirm("Delete this project and all its items?") &&
-                        save(p, true)
-                      }
-                    >
-                      Delete project
-                    </button>
-                  )}
                 {dialog === "lane" &&
                   draft.old &&
                   p.lanes.length > 1 &&
@@ -860,19 +781,13 @@ async function load(url) {
   if (!response.ok) throw Error();
   return response.json();
 }
-async function enter(createProject = false) {
+async function enter() {
   try {
     const session = await load("/api/session");
     if (!session.username)
       return root.render(<Account session={session} enter={enter} />);
     const initial = await load(endpoint);
-    root.render(
-      <App
-        initial={initial}
-        username={session.username}
-        createProject={createProject}
-      />,
-    );
+    root.render(<App initial={initial} username={session.username} />);
   } catch {
     root.render(
       <button onClick={() => location.reload()}>

@@ -7,9 +7,7 @@ import {
   Check,
   SquareCheck,
   Diamond,
-  Plus,
   Columns3,
-  ChevronRight,
 } from "lucide-react";
 import "./account.css";
 
@@ -131,23 +129,13 @@ export function Account({ session, enter }) {
             <>
               <h1>You're all set</h1>
               <p>
-                Projects keep related tasks together. Add a card for each task
-                and move it across the board as you work.
+                Add your first task with New item. Drag it across the columns as
+                you work, or open it to change its status.
               </p>
-              <button className="start-choice" onClick={() => enter(true)}>
-                <Plus />
-                <span>
-                  Create a project<small>Start with an empty board</small>
-                </span>
-                <ChevronRight />
-              </button>
-              <button className="start-choice" onClick={() => enter()}>
+              <button className="primary" onClick={() => enter()}>
                 <Columns3 />
-                <span>
-                  Explore the workspace
-                  <small>Open the boards already here</small>
-                </span>
-                <ChevronRight />
+                Open my board
+                <ArrowRight />
               </button>
             </>
           ) : (

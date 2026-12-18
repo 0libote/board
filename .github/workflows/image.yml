@@ -27,7 +27,7 @@ jobs:
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/workspace)" = 401
           curl -fsS -c cookies -H "Content-Type: application/json" -d "{\"username\":\"test\",\"password\":\"$test_password\"}" http://127.0.0.1:8080/api/setup
-          curl -fsS -b cookies http://127.0.0.1:8080/api/workspace | jq -e '.projects | length > 0'
+          curl -fsS -b cookies http://127.0.0.1:8080/api/workspace | jq -e '.projects | length == 1 and .[0].items == []'
       - name: Publish image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
