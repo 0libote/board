@@ -65,4 +65,4 @@ Use Node.js 24 and npm. Run `npm ci`, `npm test`, `npm run build`, then `npm sta
 
 ## Prebuilt image
 
-Pushes to main test and publish a Linux amd64 image to GitHub Container Registry. Set `BOARD_IMAGE=ghcr.io/0libote/board:<full-commit-sha>` in the local environment file. After authenticating to GHCR with package read access, run `docker compose pull && docker compose up -d --no-build`. Alternatively, download the workflow artifact, extract it and run `docker load -i board.tar.gz` before starting Compose with `--no-build`. Use the previous commit tag to roll back the app, preserving the data volume.
+Pushes to main test and publish a Linux amd64 image to GitHub Container Registry. Set `BOARD_IMAGE=ghcr.io/0libote/board:<full-commit-sha>` in the local environment file. Run `docker compose pull && docker compose up -d --no-build`. Use the previous commit tag to roll back the app, preserving the data volume.

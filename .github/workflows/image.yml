@@ -27,13 +27,6 @@ jobs:
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 401
           curl -fsS -u "board:$BOARD_PASSWORD" http://127.0.0.1:8080/api/workspace | jq -e '.projects | length > 0'
-          docker save "$IMAGE" | gzip -1 > board.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: board-linux-amd64
-          path: board.tar.gz
-          compression-level: 0
-          retention-days: 3
       - name: Publish image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
