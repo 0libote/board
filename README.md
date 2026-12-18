@@ -11,7 +11,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Open [localhost:8080](http://localhost:8080) and choose your username and a password of at least 12 characters. Then create your first project or explore the example board. Use **Sign out** in the sidebar on shared devices. Sessions expire after 30 days.
+Open [localhost:8080](http://localhost:8080) and choose your username and a password. Then create your first project or explore the example board. Use **Sign out** in the sidebar on shared devices. Sessions expire after 30 days.
 
 Compose binds to loopback by default. **Complete setup before exposing a fresh installation to other devices.** The first visitor can create the sole owner account.
 

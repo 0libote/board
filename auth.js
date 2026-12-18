@@ -9,7 +9,7 @@ const random = () => randomBytes(32).toString("hex");
 const lifetime = 30 * 86400;
 const credentials = z.object({
   username: z.string().trim().min(1).max(48),
-  password: z.string().min(12).max(256),
+  password: z.string().min(1).max(256),
 });
 
 export function accounts(path) {

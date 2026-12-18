@@ -31,7 +31,6 @@ function Password({ label, name, login }) {
           name={name}
           type={visible ? "text" : "password"}
           required
-          minLength={12}
           maxLength={256}
           autoComplete={login ? "current-password" : "new-password"}
         />
@@ -171,14 +170,11 @@ export function Account({ session, enter }) {
                     spellCheck="false"
                   />
                 </label>
-                <div>
-                  <Password
-                    name="password"
-                    label={setup ? "Choose a password" : "Password"}
-                    login={!setup}
-                  />
-                  {setup && <small>Use at least 12 characters.</small>}
-                </div>
+                <Password
+                  name="password"
+                  label={setup ? "Choose a password" : "Password"}
+                  login={!setup}
+                />
                 {setup && <Password name="confirm" label="Confirm password" />}
                 {error && <div role="alert">{error}</div>}
                 <button className="primary" disabled={busy}>

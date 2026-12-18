@@ -44,14 +44,24 @@ test("an upgrade protects existing work, keeps sessions across restarts and disa
   );
   assert.deepEqual(store.read(), before);
 });
-test("only one concurrent first visitor can create an owner", async (t) => {
+test("setup and login accept a single character and reject empty passwords", async (t) => {
   const auth = accounts(":memory:");
   t.after(() => auth.close());
   assert.equal(
-    (await auth.authenticate("setup", { ...owner, password: "short" }, "a"))
-      .code,
+    (await auth.authenticate("setup", { ...owner, password: "" }, "a")).code,
     422,
   );
+  const credentials = { ...owner, password: "7" };
+  assert.equal((await auth.authenticate("setup", credentials, "a")).code, 204);
+  assert.equal((await auth.authenticate("login", credentials, "a")).code, 204);
+  assert.equal(
+    (await auth.authenticate("login", { ...owner, password: "" }, "a")).code,
+    422,
+  );
+});
+test("only one concurrent first visitor can create an owner", async (t) => {
+  const auth = accounts(":memory:");
+  t.after(() => auth.close());
   const results = await Promise.all(
     ["a", "b"].map((username) =>
       auth.authenticate("setup", { ...owner, username }, username),
