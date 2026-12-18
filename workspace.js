@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 
+import { hasCycle, complete } from "./src/model.js";
 const name = z.string().trim().min(1).max(200);
 const task = z.object({
   id: z.int().positive(),
@@ -13,6 +14,11 @@ const task = z.object({
   module: z.string(),
   due: z.union([z.literal(""), z.iso.date()]),
   archived: z.boolean(),
+  pinned: z.boolean().optional(),
+  blockedBy: z
+    .array(z.int().positive())
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
 });
 const unique = (values) => new Set(values).size === values.length;
 const names = z.array(name).refine(unique);
@@ -20,6 +26,31 @@ const project = z
   .object({
     name,
     key: z.string().regex(/^[A-Z0-9]{1,8}$/),
+    archived: z.boolean().optional(),
+    doneLane: name.optional(),
+    progressLane: z.string().optional(),
+    theme: z
+      .object({
+        mode: z.enum(["Light", "Dark", "System"]),
+        accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+        gradient: z.enum([
+          "Lilac",
+          "Ocean",
+          "Citrus",
+          "Rose",
+          "Forest",
+          "Slate",
+        ]),
+        icon: z.string().max(20),
+        glass: z.boolean(),
+        density: z.enum(["Comfortable", "Compact"]),
+        tint: z.number().min(0).max(100),
+        grain: z.boolean(),
+      })
+      .optional(),
+    labelColors: z
+      .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i))
+      .optional(),
     next: z.int().positive(),
     labels: names,
     modules: names,
@@ -28,6 +59,9 @@ const project = z
   })
   .refine(
     (p) =>
+      (!p.doneLane || p.lanes.includes(p.doneLane)) &&
+      (!p.progressLane || p.lanes.includes(p.progressLane)) &&
+      !hasCycle(p.items) &&
       unique(p.items.map((i) => i.id)) &&
       p.items.every(
         (i) =>
@@ -40,7 +74,7 @@ const project = z
 const schema = z
   .array(project)
   .min(1)
-  .refine((ps) => unique(ps.map((p) => p.key)));
+  .refine((ps) => ps.some((p) => !p.archived) && unique(ps.map((p) => p.key)));
 
 function example() {
   const labels = [
@@ -102,7 +136,54 @@ export function workspace(path) {
   db.prepare("INSERT OR IGNORE INTO workspace VALUES (1,0,?)").run(
     JSON.stringify(example()),
   );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS history (project TEXT, item INTEGER, revision INTEGER, at TEXT, changes TEXT, PRIMARY KEY(project,item,revision))",
+  );
+  const record = db.prepare("INSERT INTO history VALUES(?,?,?,?,?)");
+  function log(before, projects, revision) {
+    const at = new Date().toISOString();
+    for (const old of before)
+      if (!projects.some((p) => p.key === old.key))
+        db.prepare("DELETE FROM history WHERE project=?").run(old.key);
+    for (const p of projects) {
+      const old = before.find((x) => x.key === p.key);
+      const previous = new Map(old?.items.map((i) => [i.id, i]));
+      for (const i of p.items) {
+        const prior = previous.get(i.id);
+        previous.delete(i.id);
+        const changes = prior
+          ? Object.entries(i)
+              .filter(
+                ([k, v]) =>
+                  k !== "id" && JSON.stringify(prior[k]) !== JSON.stringify(v),
+              )
+              .map(([k, v]) => [
+                k,
+                prior[k] ?? (k === "blockedBy" ? [] : false),
+                v,
+              ])
+          : [["created", null, i.title]];
+        if (complete(p, i) !== Boolean(prior && complete(old, prior)))
+          changes.push(["completed", !complete(p, i), complete(p, i)]);
+        if (changes.length)
+          record.run(p.key, i.id, revision, at, JSON.stringify(changes));
+      }
+      for (const id of previous.keys())
+        db.prepare("DELETE FROM history WHERE project=? AND item=?").run(
+          p.key,
+          id,
+        );
+    }
+  }
   return {
+    history(key, id) {
+      return db
+        .prepare(
+          "SELECT at,changes FROM history WHERE project=? AND item=? ORDER BY revision DESC",
+        )
+        .all(key, id)
+        .map((row) => ({ ...row, changes: JSON.parse(row.changes) }));
+    },
     read() {
       const { revision, projects } = db
         .prepare("SELECT revision,projects FROM workspace WHERE id=1")
@@ -117,13 +198,25 @@ export function workspace(path) {
       const { revision, projects } = result.data;
       const json = JSON.stringify(projects);
       if (Buffer.byteLength(json) > 5000000) return 413;
-      return db
-        .prepare(
-          "UPDATE workspace SET projects=?, revision=revision+1 WHERE id=1 AND revision=?",
-        )
-        .run(json, revision).changes
-        ? 204
-        : 409;
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const before = db
+          .prepare("SELECT projects FROM workspace WHERE id=1 AND revision=?")
+          .get(revision);
+        if (!before) {
+          db.exec("ROLLBACK");
+          return 409;
+        }
+        log(JSON.parse(before.projects), projects, revision + 1);
+        db.prepare(
+          "UPDATE workspace SET projects=?, revision=revision+1 WHERE id=1",
+        ).run(json);
+        db.exec("COMMIT");
+        return 204;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
     },
     close: () => db.close(),
   };

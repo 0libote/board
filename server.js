@@ -33,7 +33,7 @@ createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   );
   try {
     if (req.url === "/health") return send(200, "ok");
@@ -71,6 +71,12 @@ createServer(async (req, res) => {
         return send(result.code);
       }
       if (!status.username) return send(401);
+      const history = path.match(/^\/api\/history\/([A-Z0-9]{1,8})\/(\d+)$/);
+      if (history && req.method === "GET")
+        return send(
+          200,
+          JSON.stringify(store.history(history[1], Number(history[2]))),
+        );
       if (path !== "/api/workspace") return send(404);
       if (req.method === "GET") return send(200, JSON.stringify(store.read()));
       if (req.method !== "PUT") return send(405);

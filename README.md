@@ -44,6 +44,17 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 - Add modules and labels with the sidebar plus buttons. Search and filters apply to the current project. Open an item to edit, archive, restore or delete it.
 - Reload to see changes made on another device. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
+### Finding and organising work
+
+- **Home** shows unfinished items across active projects. This week runs through Sunday in your browser’s time zone. **Overview** shows progress by column. Project settings let you assign the completed and in-progress columns.
+- Click **Modules** or **Labels** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks. Use the project picker to reorder or archive projects.
+- Open **Project settings** for a live appearance preview. Save to share the theme across devices. Board options control grouping, visible card fields and completed-column visibility. These display choices, filters and sorting are local to each browser.
+- Click **Add item** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-label card appears once per label. Right-click a card for quick actions.
+- Existing tasks autosave after a pause. New tasks require **Create item**. Preview Markdown to tick checkboxes. Use **Blocked by** to link dependencies within a project. Blocked is an indicator and does not prevent moving the task.
+- History begins with changes made after this upgrade. Restoring a field records another change. Permanent deletion also removes history. The JSON export contains current projects only. A database backup includes history.
+
+Press **Ctrl/⌘ K** or **/** for commands and cross-project search, **N** to create an item, and **?** for shortcuts. With a card focused, use **F2** to rename, **Ctrl/⌘ [** or **Ctrl/⌘ ]** to move and **Ctrl/⌘ Enter** to complete.
+
 ## Data and upgrades
 
 The named volume `board-data` holds `/data/board.sqlite`. Run `docker compose up -d --build` after updating the source. Normal restarts and `docker compose down` retain data. **Adding `-v` to down deletes the volume.**

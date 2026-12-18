@@ -1,0 +1,410 @@
+.shell[data-mode] {
+  color-scheme: light;
+  --surface: light-dark(#fff, #282737);
+  --text: light-dark(#292738, #f5f2ff);
+  --muted: light-dark(#6c6680, #c1bcd2);
+  --line: light-dark(#67558325, #eeeaff26);
+  --wash: light-dark(#ffffff75, #181522cc);
+  --soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --tone: color-mix(in srgb, var(--accent) 65%, var(--text));
+  color: var(--text);
+  background:
+    linear-gradient(
+      light-dark(transparent, #100c23cb),
+      light-dark(transparent, #100c23cb)
+    ),
+    radial-gradient(ellipse at 10% 100%, var(--b), transparent 62%),
+    linear-gradient(125deg, var(--a), var(--c));
+}
+.shell[data-mode="Dark"] {
+  color-scheme: dark;
+}
+.shell[data-mode="System"] {
+  color-scheme: light dark;
+}
+.shell[data-grain="true"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("./grain.svg");
+}
+[data-mode] main {
+  background: light-dark(#ffffffac, #191826de);
+  border-color: var(--line);
+}
+[data-mode] aside {
+  background: color-mix(in srgb, transparent var(--tint), var(--surface));
+  border-radius: 14px;
+}
+[data-mode]
+  :is(
+    aside,
+    aside header,
+    .modal,
+    .selected,
+    .card,
+    .card:hover,
+    .modal input,
+    select,
+    textarea,
+    .quick input,
+    .overview
+  ) {
+  color: var(--text);
+}
+[data-mode]
+  :is(
+    .page,
+    .icon,
+    .add,
+    .search,
+    .sectionTitle,
+    .meta,
+    .date,
+    .tags,
+    label,
+    .count,
+    .tools,
+    small
+  ) {
+  color: var(--muted);
+}
+[data-mode] :is(.active, .choices .active) {
+  color: var(--tone);
+  background: var(--soft);
+}
+[data-mode] :is(button, a):hover {
+  background: var(--line);
+}
+[data-mode] :is(.primary, .logo, .mark) {
+  background: var(--accent);
+  color: white;
+}
+[data-mode] .primary:hover {
+  background: color-mix(in srgb, var(--accent), black 12%);
+}
+[data-mode] :is(.search, article, .count, .views, .chip, .choices button) {
+  background: light-dark(#6755830c, #ffffff0d);
+  border-color: var(--line);
+}
+[data-mode]
+  :is(
+    .modal,
+    .selected,
+    .tools > button:not(.active),
+    .card,
+    .modal input,
+    select,
+    textarea,
+    .quick input
+  ) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+[data-glass="true"] .card {
+  background: light-dark(#ffffff80, #ffffff0d);
+  border-color: #ffffff25;
+}
+[data-mode] .card:hover {
+  border-color: var(--accent);
+}
+[data-mode] article.over {
+  background: var(--soft);
+}
+[data-mode] .search input {
+  color: var(--text);
+}
+[data-mode] .search {
+  margin: 5px 0 10px;
+}
+[data-mode] .sectionTitle {
+  margin: 12px 0 1px;
+}
+[data-mode] aside .groupTitle {
+  font-size: 12px;
+  padding: 5px 10px;
+  text-transform: capitalize;
+  font-weight: 630;
+}
+[data-mode] aside button:not(.icon) {
+  padding-block: 8px;
+}
+[data-mode] .lane {
+  height: auto;
+  min-height: 47px;
+  gap: 3px;
+}
+.fold {
+  padding: 5px 1px;
+  gap: 6px;
+  font-weight: 630;
+}
+.fold svg:last-child {
+  width: 13px;
+  opacity: 0.6;
+}
+.board:not(.list) article.collapsed {
+  flex: 0 0 48px;
+}
+.board:not(.list) .collapsed .fold {
+  writing-mode: vertical-rl;
+  padding-block: 4px;
+}
+[data-density="Compact"] .card {
+  padding: 8px 11px;
+  margin-bottom: 6px;
+}
+[data-density="Compact"] .card strong {
+  font-size: 13px;
+  margin-block: 3px;
+}
+[data-density="Compact"] .card .tags {
+  margin-top: 4px;
+}
+[data-mode] .blocked {
+  color: light-dark(#bf3557, #fc96b4);
+}
+[data-mode] input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  margin: 0;
+  flex: none;
+}
+[data-mode] input[type="color"] {
+  height: 38px;
+  padding: 3px;
+  cursor: pointer;
+}
+[data-mode] input[type="range"] {
+  padding: 0;
+  accent-color: var(--accent);
+}
+.tick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 3px;
+  cursor: pointer;
+  text-transform: none;
+}
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+.swatches button {
+  flex: 1;
+  height: 40px;
+  border: 2px solid transparent;
+  padding: 0;
+  justify-content: center;
+  color: #262536;
+}
+.swatches button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.dashboard {
+  padding: clamp(16px, 3vw, 42px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dashboard h1 {
+  letter-spacing: -0.05em;
+  margin: 0 0 22px;
+}
+.dashboard h2 {
+  margin-top: 32px;
+  font-size: 19px;
+}
+.dashboard h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+  align-items: start;
+}
+.dashboard section,
+.summary,
+.history section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 2px 5px #24144208;
+}
+.dashboard > section {
+  margin-bottom: 14px;
+}
+.summary {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 14px;
+}
+.dashboard progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+  margin-top: 9px;
+}
+.panels section > button,
+.results button {
+  width: 100%;
+  line-height: 1.5;
+  padding: 10px 6px;
+}
+.panels button + button {
+  border-top: 1px solid var(--line);
+}
+.panels button small,
+.results small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.results,
+.dependencies {
+  overflow: auto;
+  max-height: 55vh;
+}
+.dependencies {
+  max-height: 180px;
+}
+.dashboard input,
+.quick input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.quick {
+  gap: 6px;
+  margin: 5px 0;
+}
+.swim {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.swim > .board,
+.swim details .board {
+  min-height: 100px;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 7px 0;
+}
+.swim summary {
+  padding: 10px 24px;
+}
+.swim article {
+  overflow: visible;
+}
+.drawer .modal {
+  width: min(490px, 100vw);
+}
+.drawer form > input {
+  font-weight: 600;
+  font-size: 17px;
+}
+.drawer textarea {
+  margin-top: 8px;
+}
+.markdown,
+.history {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.markdown {
+  min-height: 80px;
+}
+.markdown a {
+  display: inline;
+  color: var(--tone);
+  text-decoration: underline;
+  padding: 0;
+}
+.markdown em {
+  margin: 0;
+}
+.markdown pre,
+.history p,
+kbd {
+  background: var(--soft);
+  padding: 8px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+.markdown strong {
+  display: inline;
+  font-size: inherit;
+}
+.markdown .task-list-item {
+  list-style: none;
+}
+.history section {
+  margin-bottom: 10px;
+}
+.history b {
+  display: block;
+  margin-top: 12px;
+  text-transform: capitalize;
+}
+.history p {
+  max-height: 170px;
+  margin: 5px 0;
+}
+.history button {
+  font-size: 12px;
+  color: var(--tone);
+}
+@media (max-width: 760px) {
+  [data-mode] aside {
+    background: var(--surface);
+  }
+  [data-mode] .tools {
+    flex-wrap: wrap;
+  }
+  [data-mode] .modal {
+    max-width: 100vw;
+  }
+  [data-mode] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-mode] .modal :is(input, select, textarea) {
+    min-width: 0;
+  }
+}
+[data-mode] .active {
+  color: light-dark(
+    color-mix(in srgb, var(--accent) 60%, #151425),
+    color-mix(in srgb, var(--accent) 38%, white)
+  );
+}
+[data-mode] .quick input {
+  background: var(--surface);
+}
+[data-mode] .swim details .board {
+  align-items: stretch;
+}
+[data-mode] aside {
+  resize: horizontal;
+  min-width: 190px;
+  max-width: min(380px, 46vw);
+}
+@media (max-width: 760px) {
+  [data-mode] aside {
+    resize: none;
+    max-width: 85vw;
+  }
+}

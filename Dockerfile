@@ -12,6 +12,7 @@ RUN mkdir /data && chown node:node /data
 ENV DATA_DIR=/data HOST=0.0.0.0
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
+COPY src/model.js ./src/model.js
 COPY package.json server.js auth.js workspace.js ./
 USER node
 EXPOSE 8080

@@ -1,4 +1,15 @@
-import React, { useState } from "react";
+import { Appearance, Dashboard, Projects, Palette, themeProps } from "./pages";
+import { Board, Display, useView } from "./board";
+import { doneLane, progressLane } from "./model";
+import {
+  House,
+  Command,
+  Pin,
+  ArrowLeft,
+  ArrowRight,
+  ChevronUp,
+} from "lucide-react";
+import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -30,25 +41,29 @@ import {
 import {
   IconButton,
   Select,
-  Status,
-  Card,
   ItemEditor,
   types,
   priorities,
   colors,
 } from "./items.jsx";
+import "./features.css";
 const endpoint = "/api/workspace";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
 function App({ initial, createProject, username }) {
   const [data, setData] = useState(initial);
   const [key, setKey] = useState(localStorage.project);
-  const p = data.projects.find((x) => x.key === key) || data.projects[0];
-  const [page, setPage] = useState("Work items"),
-    [list, setList] = useState(false);
+  const p =
+    data.projects.find((x) => x.key === key && !x.archived) ||
+    data.projects.find((x) => !x.archived);
+  const [view, change] = useView(p);
+  const { list, filter, sort } = view;
+  const setList = (list) => change({ list }),
+    setFilter = (filter) => change({ filter }),
+    setSort = (sort) => change({ sort });
+  const [page, setPage] = useState("Work items");
   const [sidebar, setSidebar] = useState(innerWidth > 760);
-  const [query, search] = useState(""),
-    [filter, setFilter] = useState(emptyFilter),
-    [sort, setSort] = useState("Manual");
+  const [query, search] = useState("");
+  const [folded, fold] = useState([]);
   const [dialog, setDialog] = useState(createProject ? "create" : null);
   function show(value) {
     setError("");
@@ -56,10 +71,62 @@ function App({ initial, createProject, username }) {
   }
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [dragging, drag] = useState(null),
-    [target, setTarget] = useState(null);
   const [draft, edit] = useState({});
-  const active = p.items.filter((i) => !i.archived);
+  const [auto, setAuto] = useState(false);
+  const saved = p.items.find((i) => i.id === draft.id);
+  const dirty =
+    dialog === "item" &&
+    !!saved &&
+    JSON.stringify(draft) !== JSON.stringify(saved);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Debounce writes of existing tasks to the server.
+  useEffect(() => {
+    if (
+      !dirty ||
+      busy ||
+      error ||
+      !draft.title.trim() ||
+      draft.title !== draft.title.trim()
+    )
+      return;
+    const timer = setTimeout(() => update(draft, true), 900);
+    return () => clearTimeout(timer);
+  }, [draft, dirty, busy, error]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Let the browser warn before unloading a pending write.
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, busy]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Browser shortcuts need a window listener when focus is outside the board.
+  useEffect(() => {
+    function keydown(e) {
+      if (
+        dialog ||
+        busy ||
+        error ||
+        e.target.closest?.("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        show("palette");
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === "n") add();
+        if (e.key === "?") show("help");
+        if (e.key === "/") {
+          e.preventDefault();
+          show("palette");
+        }
+      }
+    }
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
+
   const filtered = Object.values(filter).some(Boolean);
   function navigate(next, filters = emptyFilter) {
     setPage(next);
@@ -68,18 +135,25 @@ function App({ initial, createProject, username }) {
     show(null);
     if (innerWidth <= 760) setSidebar(false);
   }
-  function switchTo(k) {
+  function switchTo(k, scope) {
+    if (scope) change({ filter: scope }, k);
     localStorage.project = k;
     setKey(k);
-    navigate("Work items");
+    setPage("Work items");
+    search("");
+    show(null);
+    if (innerWidth <= 760) setSidebar(false);
   }
-  async function save(project, remove = false) {
+  async function save(project, remove = false, stay = false, all = null) {
     if (busy) return;
-    const projects = remove
-      ? data.projects.filter((x) => x.key !== project.key)
-      : data.projects.some((x) => x.key === project.key)
-        ? data.projects.map((x) => (x.key === project.key ? project : x))
-        : [...data.projects, project];
+    const projects =
+      all ??
+      (remove
+        ? data.projects.filter((x) => x.key !== project.key)
+        : data.projects.some((x) => x.key === project.key)
+          ? data.projects.map((x) => (x.key === project.key ? project : x))
+          : [...data.projects, project]);
+    setAuto(stay);
     setBusy(true);
     try {
       const response = await fetch(endpoint, {
@@ -100,9 +174,11 @@ function App({ initial, createProject, username }) {
               : "Could not save changes. Check the fields and try again.",
         );
       setData({ projects, revision: data.revision + 1 });
+      if (stay) return true;
       show(null);
-      if (remove || project.key !== p.key)
-        switchTo(remove ? projects[0].key : project.key);
+      if (!projects.some((x) => !x.archived && x.key === p.key))
+        switchTo(projects.find((x) => !x.archived).key);
+      else if (project.key !== p.key) switchTo(project.key);
       else if (dialog === "item" && !existing) navigate("Work items");
       return true;
     } catch (e) {
@@ -116,8 +192,11 @@ function App({ initial, createProject, username }) {
     edit(item);
     show("item");
   }
-  function add(lane = p.lanes[0]) {
-    open({
+  function add(lane) {
+    open(make(lane));
+  }
+  function make(lane = filter.lane || p.lanes[0]) {
+    return {
       id: p.next,
       title: "",
       lane,
@@ -128,30 +207,21 @@ function App({ initial, createProject, username }) {
       due: "",
       labels: filter.labels ? [filter.labels] : [],
       archived: false,
-    });
+    };
   }
-  function update(item) {
-    return save({
-      ...p,
-      next: Math.max(p.next, item.id + 1),
-      items:
-        item.id === p.next
-          ? [item, ...p.items]
-          : p.items.map((i) => (i.id === item.id ? item : i)),
-    });
-  }
-  function drop(lane, before) {
-    drag(null);
-    setTarget(null);
-    if (!dragging || dragging === before) return;
-    if (sort !== "Manual") setSort("Manual");
-    const items = p.items.filter((i) => i.id !== dragging);
-    items.splice(
-      before ? items.findIndex((i) => i.id === before) : items.length,
-      0,
-      { ...p.items.find((i) => i.id === dragging), lane },
+  function update(item, stay = false) {
+    return save(
+      {
+        ...p,
+        next: Math.max(p.next, item.id + 1),
+        items:
+          item.id === p.next
+            ? [item, ...p.items]
+            : p.items.map((i) => (i.id === item.id ? item : i)),
+      },
+      false,
+      stay,
     );
-    save({ ...p, items });
   }
   const shown = p.items.filter(
     (i) =>
@@ -188,9 +258,46 @@ function App({ initial, createProject, username }) {
     search("");
     setFilter(emptyFilter);
   };
-  const close = () => show(null);
+  function close() {
+    if (busy) return;
+    if (dirty && !error && draft.title.trim())
+      return update({ ...draft, title: draft.title.trim() });
+    if (dirty && !confirm("Discard unsaved changes?")) return;
+    show(null);
+  }
+  const settings = () => {
+    edit(p);
+    show("settings");
+  };
+  const create = () => {
+    edit({});
+    show("create");
+  };
+  const commands = {
+    "New item": () => add(),
+    "New project": create,
+    "Project settings": settings,
+    "Board options": () => show("options"),
+    "Keyboard shortcuts": () => show("help"),
+    ...Object.fromEntries(
+      ["Home", "Work items", "Modules", "Labels", "Overview", "Archive"].map(
+        (name) => [name, () => navigate(name)],
+      ),
+    ),
+  };
+  const moveLane = (delta) => {
+    const lanes = [...p.lanes];
+    const index = lanes.indexOf(draft.old);
+    lanes.splice(index + delta, 0, ...lanes.splice(index, 1));
+    save({ ...p, lanes, doneLane: doneLane(p), progressLane: progressLane(p) });
+  };
+
   return (
-    <div className="shell" inert={busy}>
+    <div
+      className="shell"
+      {...themeProps(dialog === "settings" ? draft.theme : p.theme)}
+      inert={busy && !auto}
+    >
       {sidebar && (
         <>
           <div className="scrim" onClick={() => setSidebar(false)} />
@@ -215,7 +322,8 @@ function App({ initial, createProject, username }) {
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
-                  if (page === "Overview") setPage("Work items");
+                  if (!["Work items", "Archive"].includes(page))
+                    setPage("Work items");
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && innerWidth <= 760) setSidebar(false);
@@ -230,7 +338,14 @@ function App({ initial, createProject, username }) {
               )}
             </div>
             <nav>
+              <button onClick={() => show("palette")}>
+                <Command />
+                Quick find
+                <em />
+                <small>⌘ K</small>
+              </button>
               {Object.entries({
+                Home: House,
                 Overview: LayoutGrid,
                 "Work items": Layers3,
                 Archive,
@@ -245,10 +360,41 @@ function App({ initial, createProject, username }) {
                 </button>
               ))}
             </nav>
+            {p.items.some((i) => i.pinned && !i.archived) && (
+              <section>
+                <div className="sectionTitle">Pinned</div>
+                {p.items
+                  .filter((i) => i.pinned && !i.archived)
+                  .map((i) => (
+                    <button key={i.id} onClick={() => open(i)}>
+                      <Pin />
+                      {i.title}
+                    </button>
+                  ))}
+              </section>
+            )}
             {["modules", "labels"].map((group) => (
               <section key={group}>
                 <div className="sectionTitle">
-                  {group}
+                  <button
+                    className="groupTitle"
+                    onClick={() =>
+                      navigate(group === "modules" ? "Modules" : "Labels")
+                    }
+                  >
+                    {group}
+                  </button>
+                  <IconButton
+                    label={"Toggle " + group}
+                    icon={folded.includes(group) ? ChevronDown : ChevronUp}
+                    onClick={() =>
+                      fold(
+                        folded.includes(group)
+                          ? folded.filter((x) => x !== group)
+                          : [...folded, group],
+                      )
+                    }
+                  />
                   <em />
                   <IconButton
                     icon={Plus}
@@ -259,35 +405,35 @@ function App({ initial, createProject, username }) {
                     }}
                   />
                 </div>
-                {p[group].map((name, index) => (
-                  <button
-                    className={filter[group] === name ? "active" : ""}
-                    key={name}
-                    onClick={() =>
-                      navigate("Work items", {
-                        [group]: filter[group] === name ? "" : name,
-                      })
-                    }
-                  >
-                    {group === "modules" ? (
-                      <Box />
-                    ) : (
-                      <i
-                        style={{ background: colors[index % colors.length] }}
-                      />
-                    )}
-                    {name}
-                  </button>
-                ))}
+                {!folded.includes(group) &&
+                  p[group].map((name, index) => (
+                    <button
+                      className={filter[group] === name ? "active" : ""}
+                      key={name}
+                      onClick={() =>
+                        navigate("Work items", {
+                          [group]: filter[group] === name ? "" : name,
+                        })
+                      }
+                    >
+                      {group === "modules" ? (
+                        <Box />
+                      ) : (
+                        <i
+                          style={{
+                            background:
+                              p.labelColors?.[name] ||
+                              colors[index % colors.length],
+                          }}
+                        />
+                      )}
+                      {name}
+                    </button>
+                  ))}
               </section>
             ))}
             <footer>
-              <button
-                onClick={() => {
-                  edit(p);
-                  show("settings");
-                }}
-              >
+              <button onClick={settings}>
                 <Settings />
                 Project settings
               </button>
@@ -320,15 +466,15 @@ function App({ initial, createProject, username }) {
             />
           )}
           <button className="project" onClick={() => show("projects")}>
-            <span className="mark">
-              <Mountain />
-            </span>
+            <span className="mark">{p.theme?.icon || <Mountain />}</span>
             <b>{p.name}</b>
             <ChevronDown />
           </button>
           <ChevronRight className="crumb" />
           <span className="page">{page}</span>
-          <span className="count">{shown.length}</span>
+          {["Work items", "Archive"].includes(page) && (
+            <span className="count">{shown.length}</span>
+          )}
           <em />
           <button
             className="primary"
@@ -339,22 +485,19 @@ function App({ initial, createProject, username }) {
             <span>New item</span>
           </button>
         </header>
-        {page === "Overview" ? (
-          <div className="overview">
-            <h1>{p.name}</h1>
-            <p>{active.length} work items</p>
-            {p.lanes.map((l, index) => (
-              <div key={l}>
-                <Status index={index} />
-                {l}
-                <em />
-                {active.filter((i) => i.lane === l).length}
-              </div>
-            ))}
-            <button className="primary" onClick={() => navigate("Work items")}>
-              Open board
-            </button>
-          </div>
+        {!["Work items", "Archive"].includes(page) ? (
+          <Dashboard
+            key={page + p.key}
+            p={p}
+            projects={data.projects}
+            page={page}
+            visit={switchTo}
+            navigate={navigate}
+            open={open}
+            save={save}
+            show={show}
+            edit={edit}
+          />
         ) : (
           <>
             <div className="tools">
@@ -399,72 +542,26 @@ function App({ initial, createProject, username }) {
                 onClick={() => show("options")}
               />
             </div>
-            <div className={list ? "board list" : "board"}>
-              {p.lanes.map((lane, index) => {
-                const items = shown.filter((i) => i.lane === lane);
-                return (
-                  <article
-                    key={lane}
-                    className={dragging && target?.lane === lane ? "over" : ""}
-                    onDragOver={(e) => {
-                      if (dragging) {
-                        e.preventDefault();
-                        setTarget({
-                          lane,
-                          id: Number(e.target.closest(".card")?.dataset.id),
-                        });
-                      }
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      drop(lane, Number(e.target.closest(".card")?.dataset.id));
-                    }}
-                  >
-                    <div className="lane">
-                      <Status index={index} />
-                      {lane}
-                      <span className="count">{items.length}</span>
-                      <em />
-                      {page !== "Archive" && (
-                        <IconButton
-                          icon={Plus}
-                          label={"Add to " + lane}
-                          onClick={() => add(lane)}
-                        />
-                      )}
-                      <IconButton
-                        icon={Ellipsis}
-                        label={lane + " options"}
-                        onClick={() => {
-                          edit({ name: lane, old: lane });
-                          show("lane");
-                        }}
-                      />
-                    </div>
-                    {items.map((item) => (
-                      <Card
-                        key={item.id}
-                        item={item}
-                        project={p}
-                        open={() => open(item)}
-                        drag={drag}
-                        highlight={
-                          dragging &&
-                          target?.id === item.id &&
-                          dragging !== item.id
-                        }
-                      />
-                    ))}
-                    {page !== "Archive" && (
-                      <button className="add" onClick={() => add(lane)}>
-                        <Plus />
-                        Add item
-                      </button>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
+            <Board
+              key={p.key + page}
+              p={p}
+              shown={shown}
+              view={view}
+              change={change}
+              archive={page === "Archive"}
+              open={open}
+              make={make}
+              update={update}
+              save={save}
+              laneOptions={(lane) => {
+                edit({ name: lane, old: lane });
+                show("lane");
+              }}
+              context={(item) => {
+                edit(item);
+                show("context");
+              }}
+            />
           </>
         )}
       </main>
@@ -487,6 +584,9 @@ function App({ initial, createProject, username }) {
               {{
                 item: existing ? p.key + "-" + draft.id : "New work item",
                 projects: "Projects",
+                palette: "Quick find",
+                help: "Keyboard shortcuts",
+                context: p.key + "-" + draft.id,
                 settings: "Project settings",
                 create: "New project",
                 modules: "Add module",
@@ -513,32 +613,73 @@ function App({ initial, createProject, username }) {
                 existing={existing}
                 field={field}
                 setError={setError}
+                dirty={dirty}
+                busy={busy}
                 update={update}
                 save={save}
               />
             )}
             {dialog === "projects" && (
-              <>
-                {data.projects.map((x) => (
-                  <button key={x.key} onClick={() => switchTo(x.key)}>
-                    <Mountain />
-                    {x.name}
-                    {x.key === p.key && <Check />}
-                  </button>
+              <Projects
+                projects={data.projects}
+                visit={switchTo}
+                commit={(projects) => save(p, false, false, projects)}
+                create={create}
+              />
+            )}
+            {dialog === "palette" && (
+              <Palette
+                projects={data.projects}
+                visit={switchTo}
+                open={open}
+                commands={commands}
+              />
+            )}
+            {dialog === "help" && (
+              <div className="shortcuts">
+                {Object.entries({
+                  "Ctrl / ⌘ K": "Quick find",
+                  N: "New item",
+                  F2: "Rename focused card",
+                  "Ctrl / ⌘ [ or ]": "Move focused card",
+                  "Ctrl / ⌘ Enter": "Complete focused card",
+                  "Ctrl / ⌘ B or I": "Bold or italic in notes",
+                  "?": "Keyboard shortcuts",
+                }).map(([key, name]) => (
+                  <p key={key}>
+                    <kbd>{key}</kbd> {name}
+                  </p>
                 ))}
+              </div>
+            )}
+            {dialog === "context" && (
+              <>
+                <button onClick={() => open(draft)}>Edit item</button>
                 <button
-                  onClick={() => {
-                    edit({});
-                    show("create");
-                  }}
+                  onClick={() => update({ ...draft, pinned: !draft.pinned })}
                 >
-                  <Plus />
-                  New project
+                  {draft.pinned ? "Unpin" : "Pin to sidebar"}
+                </button>
+                <button onClick={() => update({ ...draft, lane: doneLane(p) })}>
+                  Mark complete
+                </button>
+                <button
+                  onClick={() =>
+                    update({ ...draft, archived: !draft.archived })
+                  }
+                >
+                  {draft.archived ? "Restore" : "Archive"}
                 </button>
               </>
             )}
             {dialog === "options" && (
               <>
+                <Display view={view} change={change} />
+                <button onClick={settings}>
+                  <Settings />
+                  Project settings
+                </button>
+                <button onClick={() => show("help")}>Keyboard shortcuts</button>
                 <button
                   onClick={() => {
                     edit({});
@@ -570,6 +711,7 @@ function App({ initial, createProject, username }) {
             {dialog === "filter" && (
               <>
                 {Object.entries({
+                  lane: p.lanes,
                   labels: p.labels,
                   modules: p.modules,
                   priority: Object.keys(priorities),
@@ -597,7 +739,13 @@ function App({ initial, createProject, username }) {
                   e.preventDefault();
                   const name = draft.name.trim();
                   if (!name) return setError("Enter a name.");
-                  if (dialog === "settings") return save({ ...p, name });
+                  if (dialog === "settings") {
+                    if (progressLane(draft) === doneLane(draft))
+                      return setError(
+                        "Choose different columns for completed and in progress.",
+                      );
+                    return save({ ...draft, name });
+                  }
                   if (dialog === "create") {
                     const key = draft.key.toUpperCase();
                     if (data.projects.some((x) => x.key === key))
@@ -618,6 +766,9 @@ function App({ initial, createProject, username }) {
                   if (draft.old)
                     return save({
                       ...p,
+                      doneLane: doneLane(p) === draft.old ? name : doneLane(p),
+                      progressLane:
+                        progressLane(p) === draft.old ? name : progressLane(p),
                       lanes: p.lanes.map((l) => (l === draft.old ? name : l)),
                       items: p.items.map((i) =>
                         i.lane === draft.old ? { ...i, lane: name } : i,
@@ -641,17 +792,37 @@ function App({ initial, createProject, username }) {
                     />
                   </label>
                 )}
-                {dialog === "settings" && data.projects.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      confirm("Delete this project and all its items?") &&
-                      save(p, true)
-                    }
-                  >
-                    Delete project
-                  </button>
+                {dialog === "settings" && (
+                  <Appearance draft={draft} edit={edit} />
                 )}
+                {dialog === "lane" && draft.old && (
+                  <div className="actions">
+                    {p.lanes.indexOf(draft.old) > 0 && (
+                      <button type="button" onClick={() => moveLane(-1)}>
+                        <ArrowLeft />
+                        Move left
+                      </button>
+                    )}
+                    {p.lanes.indexOf(draft.old) < p.lanes.length - 1 && (
+                      <button type="button" onClick={() => moveLane(1)}>
+                        Move right
+                        <ArrowRight />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {dialog === "settings" &&
+                  data.projects.filter((x) => !x.archived).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        confirm("Delete this project and all its items?") &&
+                        save(p, true)
+                      }
+                    >
+                      Delete project
+                    </button>
+                  )}
                 {dialog === "lane" &&
                   draft.old &&
                   p.lanes.length > 1 &&
@@ -661,6 +832,12 @@ function App({ initial, createProject, username }) {
                       onClick={() =>
                         save({
                           ...p,
+                          doneLane:
+                            doneLane(p) === draft.old ? undefined : doneLane(p),
+                          progressLane:
+                            progressLane(p) === draft.old
+                              ? undefined
+                              : progressLane(p),
                           lanes: p.lanes.filter((l) => l !== draft.old),
                         })
                       }
