@@ -13,11 +13,11 @@ docker compose ps
 
 Open [localhost:8080](http://localhost:8080) and choose your username and a password of at least 12 characters. Then create your first project or explore the example board. Use **Sign out** in the sidebar on shared devices. Sessions expire after 30 days.
 
-Compose binds to loopback by default. **Complete setup before exposing a fresh installation to other devices.** The first visitor can create the sole owner account. To restrict setup when deploying remotely, set `BOARD_PASSWORD` to a random setup key in the environment file before starting the container.
+Compose binds to loopback by default. **Complete setup before exposing a fresh installation to other devices.** The first visitor can create the sole owner account.
 
 ### Upgrading from the browser password prompt
 
-Keep your existing volume and `BOARD_PASSWORD` when upgrading. Enter that password once in **Current board password** and choose your own credentials. All existing projects stay in place. Once registered, only the new login works. The setup key cannot reset the account. SQLite backups include the account and sessions, so keep them private.
+Keep the existing volume and complete registration before allowing other devices to connect. Choose a new username and password. Existing projects stay in place. Once registered, only the owner can sign in. SQLite backups include the account and sessions, so keep them private.
 
 ### Access from another device
 
@@ -66,7 +66,7 @@ docker compose start board
 
 ## Local development
 
-Use Node.js 24 and npm. Run `npm ci`, `npm test`, `npm run build`, then `npm start`. Rebuild after client changes. The local server defaults to 127.0.0.1:8080 and stores data in `data/`. Set `BOARD_PASSWORD` in the shell to require a setup key. Compose reads `.env` automatically, npm start does not.
+Use Node.js 24 and npm. Run `npm ci`, `npm test`, `npm run build`, then `npm start`. Rebuild after client changes. The local server defaults to 127.0.0.1:8080 and stores data in `data/`. Compose reads `.env` automatically, npm start does not.
 
 ## Prebuilt image
 

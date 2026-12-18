@@ -4,15 +4,10 @@ import { join, extname } from "node:path";
 import { accounts, sessionCookie } from "./auth.js";
 import { workspace } from "./workspace.js";
 
-const {
-  DATA_DIR = "data",
-  BOARD_PASSWORD,
-  HOST = "127.0.0.1",
-  PORT = 8080,
-} = process.env;
+const { DATA_DIR = "data", HOST = "127.0.0.1", PORT = 8080 } = process.env;
 mkdirSync(DATA_DIR, { recursive: true });
 const pathToDb = join(DATA_DIR, "board.sqlite");
-const auth = accounts(pathToDb, BOARD_PASSWORD);
+const auth = accounts(pathToDb);
 const store = workspace(pathToDb);
 
 async function readJson(req, limit) {

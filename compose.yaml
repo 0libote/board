@@ -3,8 +3,6 @@ services:
     image: ${BOARD_IMAGE:-board:local}
     build: .
     restart: unless-stopped
-    environment:
-      BOARD_PASSWORD: ${BOARD_PASSWORD:-}
     ports:
       - "${BOARD_BIND:-127.0.0.1}:8080:8080"
     volumes:

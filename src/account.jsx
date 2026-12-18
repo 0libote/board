@@ -31,15 +31,9 @@ function Password({ label, name, login }) {
           name={name}
           type={visible ? "text" : "password"}
           required
-          minLength={name === "setupKey" ? 1 : 12}
-          maxLength={name === "setupKey" ? 1024 : 256}
-          autoComplete={
-            login
-              ? "current-password"
-              : name === "setupKey"
-                ? "off"
-                : "new-password"
-          }
+          minLength={12}
+          maxLength={256}
+          autoComplete={login ? "current-password" : "new-password"}
         />
         <button
           type="button"
@@ -87,7 +81,7 @@ function Preview() {
 }
 
 export function Account({ session, enter }) {
-  const { setup, protectedSetup } = session;
+  const { setup } = session;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,11 +100,7 @@ export function Account({ session, enter }) {
       if (response.status === 429)
         return setError("Please wait a minute before trying again.");
       if (response.status === 401)
-        return setError(
-          setup
-            ? "The current board password is incorrect."
-            : "Incorrect username or password.",
-        );
+        return setError("Incorrect username or password.");
       if (!response.ok) throw Error();
       if (setup) setReady(true);
       else await enter();
@@ -170,15 +160,6 @@ export function Account({ session, enter }) {
                   : "Sign in to continue to your workspace."}
               </p>
               <form onSubmit={submit}>
-                {protectedSetup && (
-                  <div>
-                    <Password label="Current board password" name="setupKey" />
-                    <small>
-                      Use your existing installation password once to claim this
-                      workspace.
-                    </small>
-                  </div>
-                )}
                 <label>
                   Username
                   <input

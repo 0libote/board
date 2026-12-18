@@ -10,10 +10,9 @@ const lifetime = 30 * 86400;
 const credentials = z.object({
   username: z.string().trim().min(1).max(48),
   password: z.string().min(12).max(256),
-  setupKey: z.string().max(1024).optional(),
 });
 
-export function accounts(path, setupKey) {
+export function accounts(path) {
   const db = new DatabaseSync(path);
   db.exec(`CREATE TABLE IF NOT EXISTS owner (id INTEGER PRIMARY KEY CHECK(id=1),username TEXT NOT NULL,salt TEXT NOT NULL,password_hash BLOB NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions (hash BLOB PRIMARY KEY, expires INTEGER NOT NULL)`);
@@ -23,7 +22,7 @@ export function accounts(path, setupKey) {
   return {
     status(token) {
       const user = owner();
-      if (!user) return { setup: true, protectedSetup: !!setupKey };
+      if (!user) return { setup: true };
       const valid =
         token &&
         db
@@ -36,7 +35,7 @@ export function accounts(path, setupKey) {
       if ((action === "setup") === !!user) return { code: 409 };
       const parsed = credentials.safeParse(body);
       if (!parsed.success) return { code: 422 };
-      const { username, password, setupKey: key } = parsed.data;
+      const { username, password } = parsed.data;
       const now = Date.now();
       for (const [ip, attempt] of failures)
         if (attempt.until <= now) failures.delete(ip);
@@ -44,12 +43,6 @@ export function accounts(path, setupKey) {
       if (attempt.count >= 10 || pending >= 2) return { code: 429 };
       attempt.count++;
       failures.set(address, attempt);
-      if (
-        !user &&
-        setupKey &&
-        !timingSafeEqual(digest(key || ""), digest(setupKey))
-      )
-        return { code: 401 };
       pending++;
       try {
         const salt = user?.salt ?? random();

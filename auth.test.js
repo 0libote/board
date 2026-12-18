@@ -14,17 +14,12 @@ test("an upgrade protects existing work, keeps sessions across restarts and disa
   const store = workspace(path);
   t.after(() => store.close());
   const before = store.read();
-  const first = accounts(path, "old password");
-  assert.deepEqual(first.status(), { setup: true, protectedSetup: true });
-  assert.equal((await first.authenticate("setup", owner, "lan")).code, 401);
-  const created = await first.authenticate(
-    "setup",
-    { ...owner, setupKey: "old password" },
-    "lan",
-  );
+  const first = accounts(path);
+  assert.deepEqual(first.status(), { setup: true });
+  const created = await first.authenticate("setup", owner, "lan");
   assert.equal(created.code, 204);
   first.close();
-  const auth = accounts(path, "old password");
+  const auth = accounts(path);
   t.after(() => auth.close());
   assert.deepEqual(auth.status(created.token), { username: owner.username });
   assert.equal((await auth.authenticate("setup", owner, "lan")).code, 409);
@@ -64,10 +59,12 @@ test("only one concurrent first visitor can create an owner", async (t) => {
   );
   assert.deepEqual(results.map((x) => x.code).sort(), [204, 409]);
 });
-test("setup key attempts are limited", async (t) => {
-  const auth = accounts(":memory:", "key");
+test("failed login attempts are limited", async (t) => {
+  const auth = accounts(":memory:");
   t.after(() => auth.close());
+  await auth.authenticate("setup", owner, "a");
+  const invalid = { ...owner, username: "invalid" };
   for (let i = 0; i < 10; i++)
-    assert.equal((await auth.authenticate("setup", owner, "a")).code, 401);
-  assert.equal((await auth.authenticate("setup", owner, "a")).code, 429);
+    assert.equal((await auth.authenticate("login", invalid, "a")).code, 401);
+  assert.equal((await auth.authenticate("login", invalid, "a")).code, 429);
 });
