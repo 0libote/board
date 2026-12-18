@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import { Account, post } from "./account.jsx";
 import {
   Layers,
+  LogOut,
   PanelLeft,
   Search,
   LayoutGrid,
@@ -37,7 +39,7 @@ import {
 } from "./items.jsx";
 const endpoint = "/api/workspace";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
-function App({ initial }) {
+function App({ initial, createProject, username }) {
   const [data, setData] = useState(initial);
   const [key, setKey] = useState(localStorage.project);
   const p = data.projects.find((x) => x.key === key) || data.projects[0];
@@ -47,7 +49,7 @@ function App({ initial }) {
   const [query, search] = useState(""),
     [filter, setFilter] = useState(emptyFilter),
     [sort, setSort] = useState("Manual");
-  const [dialog, setDialog] = useState(null);
+  const [dialog, setDialog] = useState(createProject ? "create" : null);
   function show(value) {
     setError("");
     setDialog(value);
@@ -85,6 +87,10 @@ function App({ initial }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, projects }),
       });
+      if (response.status === 401)
+        throw Error(
+          "Your session expired. Copy any unsaved text, then reload to sign in.",
+        );
       if (!response.ok)
         throw Error(
           response.status === 409
@@ -284,6 +290,21 @@ function App({ initial }) {
               >
                 <Settings />
                 Project settings
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    const response = await post("logout");
+                    if (!response.ok) throw Error();
+                    location.reload();
+                  } catch {
+                    setError("Could not sign out. Try again.");
+                  }
+                }}
+                title={username}
+              >
+                <LogOut />
+                Sign out
               </button>
             </footer>
           </aside>
@@ -657,13 +678,30 @@ function App({ initial }) {
   );
 }
 const root = createRoot(document.querySelector("#root"));
-fetch(endpoint)
-  .then((r) => r.json())
-  .then((initial) => root.render(<App initial={initial} />))
-  .catch(() =>
+async function load(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error();
+  return response.json();
+}
+async function enter(createProject = false) {
+  try {
+    const session = await load("/api/session");
+    if (!session.username)
+      return root.render(<Account session={session} enter={enter} />);
+    const initial = await load(endpoint);
+    root.render(
+      <App
+        initial={initial}
+        username={session.username}
+        createProject={createProject}
+      />,
+    );
+  } catch {
     root.render(
       <button onClick={() => location.reload()}>
         Unable to load board. Retry
       </button>,
-    ),
-  );
+    );
+  }
+}
+enter();

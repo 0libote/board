@@ -12,7 +12,7 @@ RUN mkdir /data && chown node:node /data
 ENV DATA_DIR=/data HOST=0.0.0.0
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
-COPY package.json server.js workspace.js ./
+COPY package.json server.js auth.js workspace.js ./
 USER node
 EXPOSE 8080
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"

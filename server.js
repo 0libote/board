@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, extname } from "node:path";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { accounts, sessionCookie } from "./auth.js";
 import { workspace } from "./workspace.js";
 
 const {
@@ -10,14 +10,23 @@ const {
   HOST = "127.0.0.1",
   PORT = 8080,
 } = process.env;
-if (HOST !== "127.0.0.1" && !BOARD_PASSWORD)
-  throw Error("Set BOARD_PASSWORD for network access");
 mkdirSync(DATA_DIR, { recursive: true });
-const store = workspace(join(DATA_DIR, "board.sqlite"));
-const hash = (value) => createHash("sha256").update(value).digest();
-const expected = hash(
-  "Basic " + Buffer.from("board:" + BOARD_PASSWORD).toString("base64"),
-);
+const pathToDb = join(DATA_DIR, "board.sqlite");
+const auth = accounts(pathToDb, BOARD_PASSWORD);
+const store = workspace(pathToDb);
+
+async function readJson(req, limit) {
+  if (req.headers["content-type"] !== "application/json")
+    throw new SyntaxError();
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new RangeError();
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString());
+}
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -33,30 +42,46 @@ createServer(async (req, res) => {
   );
   try {
     if (req.url === "/health") return send(200, "ok");
-    if (
-      BOARD_PASSWORD &&
-      !timingSafeEqual(expected, hash(req.headers.authorization || ""))
-    ) {
-      res.setHeader("WWW-Authenticate", 'Basic realm="Board", charset="UTF-8"');
-      return send(401);
-    }
     const path = req.url.split("?")[0];
-    if (path === "/api/workspace") {
+    if (path.startsWith("/api/")) {
       res.setHeader("Content-Type", "application/json");
-      if (req.method === "GET") return send(200, JSON.stringify(store.read()));
+      const token =
+        req.headers.cookie?.match(
+          /(?:^|; *)board_session=([a-f0-9]{64})(?:;|$)/,
+        )?.[1] || "";
+      const status = auth.status(token);
+      if (path === "/api/session" && req.method === "GET")
+        return send(200, JSON.stringify(status));
+      if (req.headers["sec-fetch-site"] === "cross-site") return send(403);
       if (
-        req.method !== "PUT" ||
-        req.headers["content-type"] !== "application/json"
-      )
-        return send(400);
-      let size = 0;
-      const chunks = [];
-      for await (const chunk of req) {
-        size += chunk.length;
-        if (size > 5100000) return send(413);
-        chunks.push(chunk);
+        req.method === "POST" &&
+        ["/api/setup", "/api/login", "/api/logout"].includes(path)
+      ) {
+        const body = await readJson(req, 8192);
+        const secure =
+          req.headers["x-forwarded-proto"] === "https" ||
+          !!req.socket.encrypted;
+        if (path === "/api/logout") {
+          auth.logout(token);
+          res.setHeader("Set-Cookie", sessionCookie("", secure));
+          return send(204);
+        }
+        const result = await auth.authenticate(
+          path.slice(5),
+          body,
+          req.socket.remoteAddress,
+        );
+        if (result.token)
+          res.setHeader("Set-Cookie", sessionCookie(result.token, secure));
+        return send(result.code);
       }
-      return send(store.save(JSON.parse(Buffer.concat(chunks).toString())));
+      if (!status.username) return send(401);
+      if (path !== "/api/workspace") return send(404);
+      if (req.method === "GET") return send(200, JSON.stringify(store.read()));
+      if (req.method !== "PUT") return send(405);
+      const input = await readJson(req, 5100000);
+      if (!auth.status(token).username) return send(401);
+      return send(store.save(input));
     }
     const file = path === "/" ? "/index.html" : path;
     if (
@@ -68,6 +93,7 @@ createServer(async (req, res) => {
     res.setHeader("Content-Type", types[extname(file)]);
     send(200, body);
   } catch (e) {
+    if (e instanceof RangeError) return send(413);
     if (e instanceof SyntaxError) return send(400);
     if (e.code === "ENOENT") return send(404);
     console.error(e);
