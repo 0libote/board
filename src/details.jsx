@@ -5,14 +5,14 @@ import { dependents, cardTypes } from "./model";
 export function Notes({ draft, edit, field }) {
   const [preview, set] = useState(false);
   return (
-    <div>
+    <div className="notes">
       <div className="actions">
         <button
           type="button"
           className={!preview ? "active" : ""}
           onClick={() => set(false)}
         >
-          Markdown
+          Notes
         </button>
         <button
           type="button"
@@ -65,7 +65,7 @@ export function Notes({ draft, edit, field }) {
         </div>
       ) : (
         <textarea
-          placeholder="Add Markdown notes…"
+          placeholder="Add a description or checklist…"
           aria-label="Notes"
           maxLength={50000}
           {...field("notes")}

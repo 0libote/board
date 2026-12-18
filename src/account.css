@@ -1,115 +1,42 @@
-.welcome {
-  padding: 32px;
+.shell.welcome {
+  --accent: #3567de;
+  background: #f3f5f9;
+  padding: 18px;
   align-items: safe center;
   justify-content: center;
   overflow: auto;
 }
 .account {
-  display: grid;
-  grid-template-columns: 42% 1fr;
-  width: min(886px, 100%);
-  background: #fff;
-  border: 6px solid #ffffffa6;
-  background-clip: padding-box;
-  border-radius: 26px;
-  box-shadow: 0 18px 60px #4b34681a;
-}
-.welcome-art {
-  position: relative;
-  background:
-    radial-gradient(circle at 90% 75%, #f7d7ef, transparent 62%),
-    linear-gradient(145deg, #e9e2ff, #c4c7fc);
-  border-radius: 20px;
-  overflow: hidden;
-  padding: 35px;
+  width: min(410px, 100%);
+  background: white;
+  padding: clamp(24px, 5vw, 38px);
+  border: 1px solid #dfe4ed;
+  border-radius: 16px;
+  box-shadow: 0 4px 22px #1e32570a;
 }
 .welcome-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 22px;
-  font-weight: 720;
-  letter-spacing: -0.045em;
+  font-weight: 670;
+  font-size: 17px;
+  margin-bottom: 30px;
 }
-.samples {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -45%);
-  width: 65%;
+.welcome-brand .logo,
+.account .primary {
+  background: var(--accent);
 }
-.samples > div {
-  padding: 18px 20px;
-  display: grid;
-  gap: 10px;
-  background: #ffffffed;
-  border: 1px solid white;
-  border-radius: 15px;
-  box-shadow: 0 9px 23px #4e398b1a;
-  font-size: 16px;
-  font-weight: 620;
-  letter-spacing: -0.035em;
-  transform: rotate(-7deg) translateX(-10%);
-}
-.samples > div:nth-child(2) {
-  transform: rotate(5deg) translateX(12%);
-  margin-top: -10px;
-}
-.samples > div:nth-child(3) {
-  transform: rotate(-3deg) translateX(-7%);
-  margin-top: -8px;
-}
-.samples span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 11px;
-  color: #77738c;
-  letter-spacing: 0.02em;
-}
-.samples svg {
-  color: #7657df;
-}
-.samples small {
-  border-radius: 6px;
-  padding: 5px 9px;
-  font-size: 11px;
-  background: #eee8ff;
-  color: #7451c8;
-  justify-self: start;
-  letter-spacing: 0;
-}
-.samples div:nth-child(2) small {
-  background: #fff0d4;
-  color: #986111;
-}
-.samples div:nth-child(3) small {
-  background: #dcf6ed;
-  color: #187452;
-}
-.samples div:nth-child(3) svg {
-  background: #34b584;
-  color: white;
-  border-radius: 50%;
-  padding: 2px;
-}
-.account section {
-  padding: 48px clamp(32px, 5vw, 66px);
-  min-height: 540px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.account section .welcome-brand {
-  display: none;
+.account .primary:hover {
+  background: #2855b7;
 }
 .account h1 {
-  font-size: 30px;
+  font-size: 25px;
   letter-spacing: -0.055em;
   margin: 0;
   font-weight: 680;
 }
 .account p {
-  color: #716b82;
+  color: #606a7c;
   line-height: 1.55;
   margin: 9px 0 26px;
 }
@@ -123,12 +50,12 @@
   border-radius: 10px;
   width: 100%;
   padding: 11px 13px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 450;
 }
 .account input:focus {
-  outline: 3px solid #ece6ff;
-  border-color: #8a6be8;
+  outline: 3px solid #e6edff;
+  border-color: var(--accent);
 }
 .secret {
   position: relative;
@@ -167,7 +94,7 @@
 .steps span {
   width: 24px;
   height: 5px;
-  background: #7857dc;
+  background: var(--accent);
   border-radius: 5px;
 }
 .steps span:nth-child(2) {
@@ -175,31 +102,5 @@
   background: #ebe7f5;
 }
 .steps span.filled {
-  background: #7857dc;
-}
-@media (max-width: 720px) {
-  .welcome {
-    padding: 14px;
-  }
-  .welcome-art {
-    display: none;
-  }
-  .account {
-    display: block;
-    max-width: 450px;
-  }
-  .account section {
-    min-height: 0;
-    padding: 28px 21px;
-  }
-  .account section .welcome-brand {
-    display: flex;
-    margin-bottom: 32px;
-  }
-  .account h1 {
-    font-size: 26px;
-  }
-  .account input {
-    font-size: 16px;
-  }
+  background: var(--accent);
 }

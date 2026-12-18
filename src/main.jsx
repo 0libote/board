@@ -9,31 +9,27 @@ import {
   customValues,
   enabled,
 } from "./model";
-import { House, Command, Pin, ChevronUp } from "lucide-react";
+import { Pin, ChevronUp } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import { Account, post } from "./account.jsx";
 import {
-  Layers,
   LogOut,
   PanelLeft,
   Search,
   LayoutGrid,
-  Layers3,
   Archive,
   Box,
   Plus,
   Settings,
   ChevronDown,
-  ChevronRight,
   Columns3,
   List,
   SlidersHorizontal,
   ArrowDownUp,
   Ellipsis,
-  Mountain,
   X,
   Download,
   Check,
@@ -47,6 +43,7 @@ import {
   colors,
 } from "./items.jsx";
 import "./features.css";
+import "./workspace.css";
 const endpoint = "/api/workspace";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
 function App({ initial, username }) {
@@ -61,8 +58,10 @@ function App({ initial, username }) {
   const [sidebar, setSidebar] = useState(innerWidth > 760);
   const [query, search] = useState("");
   const [folded, fold] = useState([]);
+  const [anchor, setAnchor] = useState(null);
   const [dialog, setDialog] = useState(null);
-  function show(value) {
+  function show(value, location = null) {
+    setAnchor(location);
     setError("");
     setDialog(value);
   }
@@ -125,6 +124,15 @@ function App({ initial, username }) {
   });
 
   const filtered = Object.values(filter).some(Boolean);
+  const boardPage = page === "Work items" || page === "Archive";
+  const title = page === "Work items" ? plural(p) : page;
+  function menu(e, name) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    show(name, {
+      top: rect.bottom + 6,
+      "--menu-right": Math.max(10, innerWidth - rect.right) + "px",
+    });
+  }
   function navigate(next, filters = emptyFilter) {
     setPage(next);
     setFilter(filters);
@@ -262,12 +270,10 @@ function App({ initial, username }) {
     "Board options": () => show("options"),
     "Keyboard shortcuts": () => show("help"),
     ...Object.fromEntries(
-      ["Home", "Work items", "Modules", "Labels", "Overview", "Archive"].map(
-        (name) => [
-          name === "Work items" ? plural(p) : name,
-          () => navigate(name),
-        ],
-      ),
+      ["Work items", "Modules", "Labels", "Overview", "Archive"].map((name) => [
+        name === "Work items" ? plural(p) : name,
+        () => navigate(name),
+      ]),
     ),
   };
   return (
@@ -281,10 +287,8 @@ function App({ initial, username }) {
           <div className="scrim" onClick={() => setSidebar(false)} />
           <aside inert={!!(dialog || error)}>
             <header>
-              <span className="logo">
-                <Layers />
-              </span>
-              Board
+              <span className="logo">{p.theme?.icon || <Columns3 />}</span>
+              <b title={p.name}>{p.name}</b>
               <em />
               <IconButton
                 icon={PanelLeft}
@@ -292,40 +296,16 @@ function App({ initial, username }) {
                 onClick={() => setSidebar(false)}
               />
             </header>
-            <div className="search">
-              <Search />
-              <input
-                placeholder={"Search " + plural(p).toLowerCase()}
-                aria-label={"Search " + plural(p).toLowerCase()}
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  if (!["Work items", "Archive"].includes(page))
-                    setPage("Work items");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && innerWidth <= 760) setSidebar(false);
-                }}
-              />
-              {query && (
-                <IconButton
-                  icon={X}
-                  label="Clear search"
-                  onClick={() => search("")}
-                />
-              )}
-            </div>
             <nav>
-              <button onClick={() => show("palette")}>
-                <Command />
-                Quick find
+              <button className="find" onClick={() => show("palette")}>
+                <Search />
+                Search
                 <em />
-                <small>⌘ K</small>
+                <kbd>{navigator.platform.includes("Mac") ? "⌘" : "Ctrl"} K</kbd>
               </button>
               {Object.entries({
-                Home: House,
+                "Work items": Columns3,
                 Overview: LayoutGrid,
-                "Work items": Layers3,
                 Archive,
               }).map(([name, Icon]) => (
                 <button
@@ -351,85 +331,95 @@ function App({ initial, username }) {
                   ))}
               </section>
             )}
-            {["modules", "labels"].map((group) => (
-              <section key={group}>
-                <div className="sectionTitle">
-                  <button
-                    className="groupTitle"
-                    onClick={() =>
-                      navigate(group === "modules" ? "Modules" : "Labels")
-                    }
-                  >
-                    {group}
-                  </button>
-                  <IconButton
-                    label={"Toggle " + group}
-                    icon={folded.includes(group) ? ChevronDown : ChevronUp}
-                    onClick={() =>
-                      fold(
-                        folded.includes(group)
-                          ? folded.filter((x) => x !== group)
-                          : [...folded, group],
-                      )
-                    }
-                  />
-                  <em />
-                  <IconButton
-                    icon={Plus}
-                    label={"Add " + group.slice(0, -1)}
-                    onClick={() => {
-                      edit({});
-                      show(group);
-                    }}
-                  />
-                </div>
-                {!folded.includes(group) &&
-                  p[group].map((name, index) => (
+            {["modules", "labels"]
+              .filter((group) =>
+                enabled(p, group === "modules" ? "Module" : "Labels"),
+              )
+              .map((group) => (
+                <section key={group}>
+                  <div className="sectionTitle">
                     <button
-                      className={filter[group] === name ? "active" : ""}
-                      key={name}
+                      className="groupTitle"
                       onClick={() =>
-                        navigate("Work items", {
-                          [group]: filter[group] === name ? "" : name,
-                        })
+                        navigate(group === "modules" ? "Modules" : "Labels")
                       }
                     >
-                      {group === "modules" ? (
-                        <Box />
-                      ) : (
-                        <i
-                          style={{
-                            background:
-                              p.labelColors?.[name] ||
-                              colors[index % colors.length],
-                          }}
-                        />
-                      )}
-                      {name}
+                      {group}
                     </button>
-                  ))}
-              </section>
-            ))}
+                    <IconButton
+                      label={"Toggle " + group}
+                      icon={folded.includes(group) ? ChevronDown : ChevronUp}
+                      onClick={() =>
+                        fold(
+                          folded.includes(group)
+                            ? folded.filter((x) => x !== group)
+                            : [...folded, group],
+                        )
+                      }
+                    />
+                    <em />
+                    <IconButton
+                      icon={Plus}
+                      label={"Add " + group.slice(0, -1)}
+                      onClick={() => {
+                        edit({});
+                        show(group);
+                      }}
+                    />
+                  </div>
+                  {!folded.includes(group) &&
+                    p[group].map((name, index) => (
+                      <button
+                        className={filter[group] === name ? "active" : ""}
+                        key={name}
+                        onClick={() =>
+                          navigate("Work items", {
+                            [group]: filter[group] === name ? "" : name,
+                          })
+                        }
+                      >
+                        {group === "modules" ? (
+                          <Box />
+                        ) : (
+                          <i
+                            style={{
+                              background:
+                                p.labelColors?.[name] ||
+                                colors[index % colors.length],
+                            }}
+                          />
+                        )}
+                        {name}
+                      </button>
+                    ))}
+                </section>
+              ))}
             <footer>
               <button onClick={() => settings()}>
                 <Settings />
                 Board settings
               </button>
-              <button
-                onClick={async () => {
-                  try {
-                    const response = await post("logout");
-                    if (!response.ok) throw Error();
-                    location.reload();
-                  } catch {
-                    setError("Could not sign out. Try again.");
-                  }
-                }}
-                title={username}
-              >
-                <LogOut />
-                Sign out
-              </button>
+              <div className="profile">
+                <span>{username.slice(0, 1).toUpperCase()}</span>
+                <b>{username}</b>
+                <em />
+                <button
+                  className="icon"
+                  aria-label="Sign out"
+                  onClick={async () => {
+                    try {
+                      const response = await post("logout");
+                      if (!response.ok) throw Error();
+                      location.reload();
+                    } catch {
+                      setError("Could not sign out. Try again.");
+                    }
+                  }}
+                  title="Sign out"
+                >
+                  <LogOut />
+                </button>
+              </div>
             </footer>
           </aside>
         </>
@@ -444,17 +434,61 @@ function App({ initial, username }) {
             />
           )}
           <div className="board-name">
-            <span className="mark">{p.theme?.icon || <Mountain />}</span>
-            <b>{p.name}</b>
+            <b>{sidebar || page !== "Work items" ? title : p.name}</b>
           </div>
-          <ChevronRight className="crumb" />
-          <span className="page">
-            {page === "Work items" ? plural(p) : page}
-          </span>
-          {["Work items", "Archive"].includes(page) && (
-            <span className="count">{shown.length}</span>
-          )}
+          {boardPage && <span className="count">{shown.length}</span>}
           <em />
+          {boardPage && (
+            <div className="tools">
+              <div className="views">
+                <button
+                  aria-label="Board"
+                  title="Board"
+                  aria-pressed={!list}
+                  className={!list ? "selected" : ""}
+                  onClick={() => setList(false)}
+                >
+                  <Columns3 />
+                  <span>Board</span>
+                </button>
+                <button
+                  aria-label="List"
+                  title="List"
+                  aria-pressed={list}
+                  className={list ? "selected" : ""}
+                  onClick={() => setList(true)}
+                >
+                  <List />
+                  <span>List</span>
+                </button>
+              </div>
+              <button
+                title="Filter"
+                aria-label="Filter"
+                className={filtered || query ? "active" : ""}
+                onClick={(e) => menu(e, "filter")}
+              >
+                <SlidersHorizontal />
+                <span>Filter</span>
+              </button>
+              <button
+                title="Sort"
+                aria-label="Sort"
+                className={sort !== "Manual" ? "active" : ""}
+                onClick={(e) => menu(e, "sort")}
+              >
+                <ArrowDownUp />
+                <span>{sort === "Manual" ? "Sort" : sort}</span>
+              </button>
+              <button
+                title="Board options"
+                aria-label="Board options"
+                onClick={(e) => menu(e, "options")}
+              >
+                <Ellipsis />
+              </button>
+            </div>
+          )}
           <button
             className="primary"
             aria-label={"New " + noun(p)}
@@ -464,7 +498,7 @@ function App({ initial, username }) {
             <span>New {noun(p)}</span>
           </button>
         </header>
-        {!["Work items", "Archive"].includes(page) ? (
+        {!boardPage ? (
           <Dashboard
             key={page + p.key}
             p={p}
@@ -477,71 +511,82 @@ function App({ initial, username }) {
           />
         ) : (
           <>
-            <div className="tools">
-              <div className="views">
-                <button
-                  className={!list ? "selected" : ""}
-                  onClick={() => setList(false)}
-                >
-                  <Columns3 />
-                  Board
-                </button>
-                <button
-                  className={list ? "selected" : ""}
-                  onClick={() => setList(true)}
-                >
-                  <List />
-                  List
-                </button>
+            {(filtered || query) && (
+              <div className="scopes">
+                {query && (
+                  <button onClick={() => search("")}>
+                    <Search />
+                    {query}
+                    <X />
+                  </button>
+                )}
+                {Object.entries(filter).map(
+                  ([k, v]) =>
+                    v && (
+                      <button
+                        key={k}
+                        onClick={() => setFilter({ ...filter, [k]: "" })}
+                      >
+                        {v}
+                        <X />
+                      </button>
+                    ),
+                )}
+                <button onClick={reset}>Clear all</button>
               </div>
-              <em />
-              {(filtered || query) && (
-                <button onClick={reset}>
-                  <X />
-                  Clear
-                </button>
+            )}
+            {!p.items.length &&
+              page === "Work items" &&
+              !query &&
+              !filtered && (
+                <div className="first-use">
+                  <span>
+                    Add your first {noun(p)} in a column or choose a layout.
+                  </span>
+                  <button onClick={() => settings()}>
+                    <Settings />
+                    Customise board
+                  </button>
+                </div>
               )}
-              <button
-                aria-label="Filter"
-                className={filtered ? "active" : ""}
-                onClick={() => show("filter")}
-              >
-                <SlidersHorizontal />
-                <span>Filter</span>
-              </button>
-              <button aria-label="Sort" onClick={() => show("sort")}>
-                <ArrowDownUp />
-                <span>{sort === "Manual" ? "Sort" : sort}</span>
-              </button>
-              <IconButton
-                icon={Ellipsis}
-                label="Board options"
-                onClick={() => show("options")}
+            {!shown.length && (filtered || query) && (
+              <div className="first-use" role="status">
+                No matches. Try another filter or clear all.
+              </div>
+            )}
+            {!shown.length && page === "Archive" && !filtered && !query ? (
+              <div className="empty-archive">
+                <Archive />
+                Your archive is empty
+              </div>
+            ) : (
+              <Board
+                key={p.key + page}
+                p={p}
+                shown={shown}
+                view={view}
+                change={change}
+                archive={page === "Archive"}
+                open={open}
+                make={make}
+                update={update}
+                save={save}
+                laneOptions={(lane) => settings("Columns", lane)}
+                context={(item) => {
+                  edit(item);
+                  show("context");
+                }}
               />
-            </div>
-            <Board
-              key={p.key + page}
-              p={p}
-              shown={shown}
-              view={view}
-              change={change}
-              archive={page === "Archive"}
-              open={open}
-              make={make}
-              update={update}
-              save={save}
-              laneOptions={(lane) => settings("Columns", lane)}
-              context={(item) => {
-                edit(item);
-                show("context");
-              }}
-            />
+            )}
           </>
         )}
       </main>
       {(dialog || error) && (
         <div
-          className={"overlay " + (dialog === "item" ? "drawer" : "")}
+          className={
+            "overlay " +
+            (dialog === "item" ? "drawer" : anchor ? "floating" : "")
+          }
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
@@ -554,6 +599,8 @@ function App({ initial, username }) {
           }}
         >
           <div
+            style={anchor || undefined}
+            data-panel={dialog}
             role="dialog"
             aria-modal="true"
             className={dialog === "settings" ? "modal settings-modal" : "modal"}
@@ -561,7 +608,7 @@ function App({ initial, username }) {
             <header>
               {{
                 item: existing ? p.key + "-" + draft.id : "New " + noun(p),
-                palette: "Quick find",
+                palette: "Search",
                 help: "Keyboard shortcuts",
                 context: p.key + "-" + draft.id,
                 settings: "Board settings",
@@ -603,6 +650,7 @@ function App({ initial, username }) {
                 setError={setError}
                 dirty={dirty}
                 busy={busy}
+                close={close}
                 update={update}
                 save={save}
               />
@@ -618,7 +666,7 @@ function App({ initial, username }) {
             {dialog === "help" && (
               <div className="shortcuts">
                 {Object.entries({
-                  "Ctrl / ⌘ K": "Quick find",
+                  "Ctrl / ⌘ K": "Search",
                   N: "New " + noun(p),
                   F2: "Rename focused card",
                   "Ctrl / ⌘ [ or ]": "Move focused card",
@@ -685,25 +733,43 @@ function App({ initial, username }) {
               ))}
             {dialog === "filter" && (
               <>
+                <label>
+                  Search
+                  <input
+                    autoFocus
+                    type="search"
+                    placeholder="Filter by text"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
                 {Object.entries({
                   lane: p.lanes,
-                  labels: p.labels,
-                  modules: p.modules,
-                  priority: Object.keys(priorities),
-                  type: cardTypes(p),
-                }).map(([k, values]) => (
-                  <Select
-                    key={k}
-                    label={k}
-                    options={values}
-                    empty="All"
-                    value={filter[k] || ""}
-                    onChange={(v) => setFilter({ ...filter, [k]: v })}
-                  />
-                ))}
-                <button className="primary" onClick={close}>
-                  Done
-                </button>
+                  labels: enabled(p, "Labels") ? p.labels : [],
+                  modules: enabled(p, "Module") ? p.modules : [],
+                  priority: enabled(p, "Priority")
+                    ? Object.keys(priorities)
+                    : [],
+                  type: enabled(p, "Type") ? cardTypes(p) : [],
+                })
+                  .filter(([, values]) => values.length)
+                  .map(([k, values]) => (
+                    <Select
+                      key={k}
+                      label={k === "lane" ? "Status" : k}
+                      options={values}
+                      empty="All"
+                      value={filter[k] || ""}
+                      onChange={(v) => setFilter({ ...filter, [k]: v })}
+                    />
+                  ))}
+                <div className="actions">
+                  <button onClick={reset}>Clear filters</button>
+                  <em />
+                  <button className="primary" onClick={close}>
+                    Show {shown.length}
+                  </button>
+                </div>
               </>
             )}
             {["modules", "labels"].includes(dialog) && (

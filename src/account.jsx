@@ -1,14 +1,5 @@
 import React, { useState } from "react";
-import {
-  Layers,
-  ArrowRight,
-  Eye,
-  EyeOff,
-  Check,
-  SquareCheck,
-  Diamond,
-  Columns3,
-} from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Columns3 } from "lucide-react";
 import "./account.css";
 
 export async function post(action, data = {}) {
@@ -41,39 +32,6 @@ function Password({ label, name, login }) {
         </button>
       </div>
     </label>
-  );
-}
-
-function Preview() {
-  return (
-    <div className="welcome-art" aria-hidden="true">
-      <div className="welcome-brand">
-        <span className="logo">
-          <Layers />
-        </span>
-        Board
-      </div>
-      <div className="samples">
-        <div>
-          <span>
-            <Diamond /> PLAN-1
-          </span>
-          Sketch the idea<small>Design</small>
-        </div>
-        <div>
-          <span>
-            <SquareCheck /> PLAN-2
-          </span>
-          Build a prototype<small>In progress</small>
-        </div>
-        <div>
-          <span>
-            <Check /> PLAN-3
-          </span>
-          Share the first release<small>Done</small>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -110,11 +68,10 @@ export function Account({ session, enter }) {
   return (
     <div className="shell welcome">
       <div className="account">
-        <Preview />
         <section>
           <div className="welcome-brand">
             <span className="logo">
-              <Layers />
+              <Columns3 />
             </span>
             Board
           </div>
@@ -129,8 +86,8 @@ export function Account({ session, enter }) {
             <>
               <h1>You're all set</h1>
               <p>
-                Add your first card with New card. Drag it across the columns as
-                you work, or open it to change its status.
+                Start with a card or choose a layout in Board settings. You can
+                rename columns and add your own fields at any time.
               </p>
               <button className="primary" onClick={() => enter()}>
                 <Columns3 />
@@ -140,11 +97,11 @@ export function Account({ session, enter }) {
             </>
           ) : (
             <>
-              <h1>{setup ? "Welcome to Board" : "Welcome back"}</h1>
+              <h1>{setup ? "Create your account" : "Sign in"}</h1>
               <p>
                 {setup
-                  ? "Create your account to manage this workspace from any device."
-                  : "Sign in to continue to your workspace."}
+                  ? "Choose a username and password for your board."
+                  : "Use your account to open your board."}
               </p>
               <form onSubmit={submit}>
                 <label>

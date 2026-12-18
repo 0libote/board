@@ -16,14 +16,14 @@ export const themes = {
   Citrus: ["#ffecad", "#ffbf98", "#ddf5a3"],
   Rose: ["#ffc8df", "#edb4f2", "#ffdeba"],
   Forest: ["#bbefd8", "#a5d7c5", "#e1eaa7"],
-  Slate: ["#dee4ef", "#afbed7", "#e4e6ef"],
+  Slate: ["#c9d3e4", "#adb3d8", "#ebd8db"],
 };
 export const defaultTheme = {
   mode: "System",
-  gradient: "Lilac",
-  accent: "#7053dc",
+  gradient: "Slate",
+  accent: "#3567de",
   glass: false,
-  density: "Comfortable",
+  density: "Compact",
   icon: "",
   tint: 65,
   grain: false,
@@ -146,10 +146,9 @@ function Progress({ p, items }) {
 export function Dashboard({ p, page, navigate, open, save, show, edit }) {
   const [editing, setEditing] = useState(null);
   const items = activeItems(p);
-  if (page === "Home")
+  if (page === "Overview")
     return (
       <div className="dashboard">
-        <h1>Home</h1>
         <div className="panels">
           {Object.entries(dashboard(p)).map(([name, rows]) => (
             <section key={name}>
@@ -174,15 +173,6 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
         </div>
         <section>
           <h3>Board progress</h3>
-          <Progress p={p} items={items} />
-        </section>
-      </div>
-    );
-  if (page === "Overview")
-    return (
-      <div className="dashboard">
-        <h1>{p.name}</h1>
-        <section>
           <Progress p={p} items={items} />
           <div className="panels">
             {p.lanes.map((l) => (

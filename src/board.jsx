@@ -202,7 +202,7 @@ export function Board({
                       }
                     />
                   )}
-                  {lane}
+                  <span className="lane-name">{lane}</span>
                   <span
                     className={
                       limit && !archive && total > limit
