@@ -12,18 +12,43 @@ import {
 } from "./model";
 import { Select, IconButton, colors } from "./items";
 
-export const themes: Record<string, string[]> = {
-  Lilac: ["#dfd6ff", "#c7d6fc", "#fadadd"],
-  Ocean: ["#bbe9ff", "#c6d2ff", "#9ce9e3"],
-  Citrus: ["#ffecad", "#ffbf98", "#ddf5a3"],
-  Rose: ["#ffc8df", "#edb4f2", "#ffdeba"],
-  Forest: ["#bbefd8", "#a5d7c5", "#e1eaa7"],
-  Slate: ["#c9d3e4", "#adb3d8", "#ebd8db"],
+type PaletteColors = NonNullable<Theme["custom"]>;
+const themes: Record<string, PaletteColors> = {
+  Mono: ["#dddddd", "#555555", "#eeeeee", "#202020"],
+  Slate: ["#93afcf", "#405574", "#c4ccdb", "#3567de"],
+  Lilac: ["#be9af4", "#66499b", "#f8b8cf", "#7044c5"],
+  Ocean: ["#63cadd", "#105578", "#81a8f2", "#026897"],
+  Forest: ["#7dc5aa", "#13584e", "#c0d380", "#137055"],
+  Citrus: ["#ffcc64", "#8a471c", "#ff9066", "#ad490c"],
+  Rose: ["#f294aa", "#89385b", "#ffc296", "#b32e60"],
 };
+
+function paletteStyle(name: string, [a, b, c, accent]: PaletteColors) {
+  return {
+    "--a": a,
+    "--b": b,
+    "--c": c,
+    "--accent": name === "Mono" ? "var(--text)" : accent,
+  } as React.CSSProperties;
+}
+
+function foreground(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "black" : "white";
+}
+
+function currentColors(theme: Theme): PaletteColors {
+  const [a, b, c] = themes[theme.gradient] ?? theme.custom ?? themes.Mono;
+  return [a, b, c, theme.accent];
+}
+
 export const defaultTheme: Theme = {
   mode: "System",
-  gradient: "Slate",
-  accent: "#3567de",
+  gradient: "Mono",
+  accent: themes.Mono[3],
   glass: false,
   density: "Compact",
   icon: "",
@@ -31,28 +56,129 @@ export const defaultTheme: Theme = {
   grain: false,
 };
 export function themeProps(theme = defaultTheme) {
-  const [a, b, c] = themes[theme.gradient];
   return {
     "data-mode": theme.mode,
+    "data-palette": theme.gradient,
     "data-density": theme.density,
     "data-glass": theme.glass,
     "data-grain": theme.grain,
     style: {
-      "--a": a,
-      "--b": b,
-      "--c": c,
-      "--accent": theme.accent,
+      ...paletteStyle(theme.gradient, currentColors(theme)),
+      "--on-accent":
+        theme.gradient === "Mono" ? "var(--surface)" : foreground(theme.accent),
       "--tint": theme.tint + "%",
     } as React.CSSProperties,
   };
 }
+function ColourField({
+  label,
+  value,
+  change,
+}: {
+  label: string;
+  value: string;
+  change: (color: string) => void;
+}) {
+  const [partial, setPartial] = useState<string>();
+  function update(next: string) {
+    if (/^#?[0-9a-f]{6}$/i.test(next)) {
+      setPartial(undefined);
+      change("#" + next.slice(-6).toLowerCase());
+    } else setPartial(next);
+  }
+  return (
+    <div className="colour-field">
+      <span>{label}</span>
+      <div>
+        <input
+          type="color"
+          aria-label={label}
+          value={value}
+          onChange={(e) => update(e.target.value)}
+        />
+        <input
+          aria-label={label + " hex"}
+          value={partial ?? value}
+          onChange={(e) => update(e.target.value)}
+          required
+          pattern="#?[0-9a-fA-F]{6}"
+          title="Enter six hexadecimal digits, for example #3567de"
+          spellCheck={false}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function Appearance({ draft, edit }: Editor<Board>) {
   const theme = draft.theme || defaultTheme;
   const set = <K extends keyof Theme>(k: K, v: Theme[K]) =>
     edit({ ...draft, theme: { ...theme, [k]: v } });
+  const custom = theme.gradient === "Custom";
+  const colors = currentColors(theme);
+  const mono = theme.gradient === "Mono";
+  const palettes = { ...themes, Custom: theme.custom ?? colors };
+  function customize(index: number, value: string) {
+    const next: PaletteColors = [...colors];
+    next[index] = value;
+    edit({
+      ...draft,
+      theme: { ...theme, gradient: "Custom", custom: next, accent: next[3] },
+    });
+  }
+  function choose(gradient: string, selected: PaletteColors) {
+    edit({
+      ...draft,
+      theme: {
+        ...theme,
+        gradient,
+        accent: selected[3],
+        custom: gradient === "Custom" ? selected : theme.custom,
+      },
+    });
+  }
   return (
     <>
-      <div className="grid">
+      <h3>Board colours</h3>
+      <div className="swatches">
+        {Object.entries(palettes).map(([name, values]) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={theme.gradient === name}
+            style={paletteStyle(
+              name,
+              theme.gradient === name ? colors : values,
+            )}
+            onClick={() => choose(name, values)}
+          >
+            <span className="mini-board" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span>
+              <span className="palette-name">{name}</span>
+              {theme.gradient === name && <Check />}
+            </span>
+          </button>
+        ))}
+      </div>
+      {custom && (
+        <div className="custom-colors">
+          {["Gradient start", "Sidebar", "Gradient end", "Accent"].map(
+            (label, i) => (
+              <ColourField
+                key={label}
+                label={label}
+                value={colors[i]}
+                change={(value) => customize(i, value)}
+              />
+            ),
+          )}
+        </div>
+      )}
+      <div className={custom || mono ? "appearance-options" : "grid"}>
         <Select
           label="Appearance"
           options={["System", "Light", "Dark"]}
@@ -80,31 +206,14 @@ export function Appearance({ draft, edit }: Editor<Board>) {
             }
           />
         </label>
-        <label>
-          Accent
-          <input
-            type="color"
+        {!custom && !mono && (
+          <ColourField
+            key={theme.gradient}
+            label="Accent"
             value={theme.accent}
-            onChange={(e) => set("accent", e.target.value)}
+            change={(value) => set("accent", value)}
           />
-        </label>
-      </div>
-      <div className="swatches">
-        {Object.entries(themes).map(([k, v]) => (
-          <button
-            type="button"
-            key={k}
-            title={k}
-            aria-label={k}
-            aria-pressed={theme.gradient === k}
-            style={{
-              background: "linear-gradient(120deg," + v.join(",") + ")",
-            }}
-            onClick={() => set("gradient", k)}
-          >
-            {theme.gradient === k && <Check />}
-          </button>
-        ))}
+        )}
       </div>
       <label>
         Sidebar tint
@@ -128,7 +237,9 @@ export function Appearance({ draft, edit }: Editor<Board>) {
       </div>
       <button
         type="button"
-        onClick={() => edit({ ...draft, theme: defaultTheme })}
+        onClick={() =>
+          edit({ ...draft, theme: { ...defaultTheme, custom: theme.custom } })
+        }
       >
         Reset appearance
       </button>

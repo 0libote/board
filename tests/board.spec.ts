@@ -108,6 +108,83 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toContainText("Changed elsewhere");
   });
 
+  await test.step("follow system colours and respect an explicit light theme", async () => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(button("New card")).toHaveCSS(
+      "background-color",
+      "rgb(243, 243, 243)",
+    );
+    await expect(card.locator(".card-type svg")).toHaveCSS(
+      "color",
+      "rgb(178, 178, 178)",
+    );
+    await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
+    await button("Board settings").click();
+    await button("Appearance").click();
+    await page
+      .getByRole("combobox", { name: "Appearance" })
+      .selectOption("Light");
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await button("Cancel").click();
+    await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await button("Filter").click();
+    await expect(page.locator(".floating")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    await button("Close").click();
+  });
+
+  await test.step("keep custom colours across preset changes and reload", async () => {
+    await button("Board settings").click();
+    await button("Appearance").click();
+    await expect(button("Mono")).toHaveAttribute("aria-pressed", "true");
+    await button("Forest").click();
+    await button("Custom").click();
+    await expect(page.getByLabel("Sidebar", { exact: true })).toHaveValue(
+      "#13584e",
+    );
+    const hex = page.getByLabel("Gradient start hex");
+    await hex.fill("#12");
+    await expect(hex).not.toHaveJSProperty("validationMessage", "");
+    await hex.fill("123456");
+    await expect(
+      page.getByLabel("Gradient start", { exact: true }),
+    ).toHaveValue("#123456");
+    await page.getByLabel("Accent", { exact: true }).fill("#ffffee");
+    await expect(button("Save changes")).toHaveCSS("color", "rgb(0, 0, 0)");
+    await button("Ocean").click();
+    await button("Save changes").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await button("Board settings").click();
+    await button("Appearance").click();
+    await expect(button("Ocean")).toHaveAttribute("aria-pressed", "true");
+    await button("Custom").click();
+    await expect(
+      page.getByLabel("Gradient start", { exact: true }),
+    ).toHaveValue("#123456");
+    await expect(page.getByLabel("Accent", { exact: true })).toHaveValue(
+      "#ffffee",
+    );
+    await button("Save changes").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".shell")).toHaveCSS("--a", "#123456");
+    const state: Workspace = await (await api.get("/api/workspace")).json();
+    const theme = state.projects[0].theme!;
+    theme.custom![1] = "invalid";
+    expect((await api.put("/api/workspace", { data: state })).status()).toBe(
+      422,
+    );
+    await button("Board settings").click();
+    await button("Appearance").click();
+    await button("Reset appearance").click();
+    await button("Cancel").click();
+    await expect(page.locator(".shell")).toHaveCSS("--a", "#123456");
+  });
+
   await test.step("save board settings and move and remove a card", async () => {
     await button("Board settings").click();
     await page.getByLabel("Board name").fill("Reading");

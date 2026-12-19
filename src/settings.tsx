@@ -2,16 +2,7 @@ import type { Board, Options, Field } from "./generated";
 import type { Column } from "./model";
 import type { Editor, Save, DisplayProps } from "./ui";
 import type { LucideIcon } from "lucide-react";
-type Preset = [
-  string,
-  LucideIcon,
-  string,
-  string,
-  string[],
-  string[],
-  string,
-  string,
-];
+type Preset = [string, LucideIcon, string, string, string[], string[]];
 import React, { useState } from "react";
 import {
   Columns3,
@@ -29,7 +20,7 @@ import {
   CheckSquare,
   Check,
 } from "lucide-react";
-import { Appearance, defaultTheme } from "./pages";
+import { Appearance } from "./pages";
 import { Display } from "./board";
 import { Select, priorities } from "./items";
 import {
@@ -60,8 +51,6 @@ const presets: Preset[] = [
     "Cards",
     ["To do", "Doing", "Done"],
     ["Task", "Idea", "Reminder"],
-    "Lilac",
-    "☀️",
   ],
   [
     "Reading",
@@ -70,8 +59,6 @@ const presets: Preset[] = [
     "Books",
     ["Want to read", "Reading", "Finished"],
     ["Book", "Audiobook", "Article"],
-    "Forest",
-    "📚",
   ],
   [
     "Content",
@@ -80,8 +67,6 @@ const presets: Preset[] = [
     "Posts",
     ["Ideas", "Drafting", "Review", "Scheduled", "Published"],
     ["Post", "Video", "Newsletter"],
-    "Rose",
-    "🎬",
   ],
   [
     "Hiring",
@@ -90,8 +75,6 @@ const presets: Preset[] = [
     "Candidates",
     ["Applied", "Interview", "Offer", "Hired"],
     ["Full-time", "Part-time", "Contract"],
-    "Ocean",
-    "💼",
   ],
 ];
 function rolesFor(p: Board) {
@@ -175,22 +158,12 @@ export function SettingsPanel({
   };
   const patch = (values: Partial<Options>) =>
     edit({ ...draft, options: { ...options, ...values } });
-  function preset([
-    title,
-    ,
-    singular,
-    plural,
-    lanes,
-    kinds,
-    gradient,
-    icon,
-  ]: Preset) {
+  function preset([title, , singular, plural, lanes, kinds]: Preset) {
     const next = {
       ...draft,
       lanes,
       doneLane: lanes.at(-1),
       progressLane: lanes[1],
-      theme: { ...defaultTheme, ...draft.theme, gradient, icon },
       options: {
         ...options,
         singular,
@@ -371,7 +344,7 @@ export function SettingsPanel({
                 <h3>Starting layouts</h3>
                 <small>
                   Try a layout, then make it yours. This changes columns, card
-                  names, types and appearance.
+                  names and types. Your appearance settings stay the same.
                 </small>
                 <div className="preset-grid">
                   {presets.map((row) => {
