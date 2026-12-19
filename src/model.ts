@@ -1,38 +1,48 @@
-export const doneLane = (p) =>
+import type { Board, Task, Options } from "./generated";
+import type { Group } from "./ui";
+export type Column = {
+  id: number;
+  name: string;
+  original?: string;
+  limit: string | number;
+  color: string;
+};
+
+export const doneLane = (p: Board) =>
   p.doneLane ??
-  (p.lanes.includes("Done") ? "Done" : (p.lanes[3] ?? p.lanes.at(-1)));
-export const progressLane = (p) =>
+  (p.lanes.includes("Done") ? "Done" : (p.lanes[3] ?? p.lanes.at(-1)!));
+export const progressLane = (p: Board) =>
   p.progressLane ??
   (p.lanes.includes("In progress") ? "In progress" : (p.lanes[1] ?? ""));
-export const complete = (p, item) => item.lane === doneLane(p);
-export const activeItems = (p) => p.items.filter((i) => !i.archived);
-export function blocked(p, item) {
+export const complete = (p: Board, item: Task) => item.lane === doneLane(p);
+export const activeItems = (p: Board) => p.items.filter((i) => !i.archived);
+export function blocked(p: Board, item: Task) {
   return (item.blockedBy || []).some((id) =>
     p.items.some((t) => t.id === id && !t.archived && !complete(p, t)),
   );
 }
-function reverseLinks(items) {
-  const edges = new Map();
+function reverseLinks(items: Task[]) {
+  const edges = new Map<number, number[]>();
   for (const item of items)
     for (const blocker of item.blockedBy || []) {
       if (!edges.has(blocker)) edges.set(blocker, []);
-      edges.get(blocker).push(item.id);
+      edges.get(blocker)!.push(item.id);
     }
   return edges;
 }
-export function hasCycle(items) {
+export function hasCycle(items: Task[]) {
   const graph = new Map(items.map((t) => [t.id, t.blockedBy || []]));
-  const ready = [...graph.keys()].filter((id) => !graph.get(id).length);
+  const ready = [...graph.keys()].filter((id) => !graph.get(id)!.length);
   const dependents = reverseLinks(items);
   const counts = new Map(items.map((i) => [i.id, i.blockedBy?.length || 0]));
   for (const id of ready)
     for (const child of dependents.get(id) || []) {
-      counts.set(child, counts.get(child) - 1);
+      counts.set(child, counts.get(child)! - 1);
       if (!counts.get(child)) ready.push(child);
     }
   return ready.length !== items.length;
 }
-export function removeItem(p, id) {
+export function removeItem(p: Board, id: number) {
   return {
     ...p,
     items: p.items
@@ -44,7 +54,13 @@ export function removeItem(p, id) {
       ),
   };
 }
-export function changeGroup(p, group, old, name, color) {
+export function changeGroup(
+  p: Board,
+  group: Group,
+  old: string,
+  name: string,
+  color?: string,
+) {
   const names = p[group].flatMap((v) => (v !== old ? [v] : name ? [name] : []));
   if (group === "modules")
     return {
@@ -79,7 +95,7 @@ export function day(date = new Date()) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
-export function dashboard(p, now = new Date()) {
+export function dashboard(p: Board, now = new Date()) {
   const end = new Date(now);
   end.setDate(now.getDate() + ((7 - now.getDay()) % 7));
   const rows = activeItems(p)
@@ -92,7 +108,7 @@ export function dashboard(p, now = new Date()) {
   };
 }
 
-export function dependents(items, id) {
+export function dependents(items: Task[], id: number) {
   const edges = reverseLinks(items);
   const connected = new Set([id]);
   for (const key of connected)
@@ -110,12 +126,12 @@ export const builtinFields = [
   "Notes",
 ];
 export const defaultTypes = ["Task", "Bug", "Feature", "Improvement"];
-export const cardTypes = (p) => p.options?.types || defaultTypes;
-export const noun = (p) => p.options?.singular || "card";
-export const plural = (p) => p.options?.plural || "Cards";
-export const enabled = (p, k) => !p.options?.hidden.includes(k);
-export const customValues = (i) => Object.values(i.values || {});
-export function initialColumns(p) {
+export const cardTypes = (p: Board) => p.options?.types || defaultTypes;
+export const noun = (p: Board) => p.options?.singular || "card";
+export const plural = (p: Board) => p.options?.plural || "Cards";
+export const enabled = (p: Board, k: string) => !p.options?.hidden.includes(k);
+export const customValues = (i: Task) => Object.values(i.values || {});
+export function initialColumns(p: Board): Column[] {
   return p.lanes.map((name, id) => ({
     id,
     name,
@@ -126,7 +142,7 @@ export function initialColumns(p) {
       ["#9893ae", "#edaa30", "#976ae7", "#36b581"][id % 4],
   }));
 }
-export function layoutMapping(p, columns) {
+export function layoutMapping(p: Board, columns: Column[]) {
   return new Map(
     p.lanes.map((lane, index) => [
       lane,
@@ -140,10 +156,15 @@ export function layoutMapping(p, columns) {
     ]),
   );
 }
-export function applyColumns(p, columns, roles, mapping) {
+export function applyColumns(
+  p: Board & { options: Options },
+  columns: Column[],
+  roles: { done: number; start: number; progress: number },
+  mapping?: Map<string, number> | null,
+): Board {
   const lanes = columns.map((c) => c.name.trim());
   const mapped = new Map(columns.map((c, j) => [c.original, lanes[j]]));
-  const role = (id) => lanes[columns.findIndex((c) => c.id === id)];
+  const role = (id: number) => lanes[columns.findIndex((c) => c.id === id)];
   if (mapping) for (const [lane, id] of mapping) mapped.set(lane, role(id));
   const colors = Object.fromEntries(columns.map((c, j) => [lanes[j], c.color]));
   const limits = Object.fromEntries(
@@ -155,6 +176,6 @@ export function applyColumns(p, columns, roles, mapping) {
     doneLane: role(roles.done),
     progressLane: role(roles.progress) || "",
     options: { ...p.options, colors, limits, start: role(roles.start) },
-    items: p.items.map((i) => ({ ...i, lane: mapped.get(i.lane) })),
+    items: p.items.map((i) => ({ ...i, lane: mapped.get(i.lane) ?? i.lane })),
   };
 }

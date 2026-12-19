@@ -1,0 +1,211 @@
+{
+  "name": "Product Studio",
+  "key": "PRO",
+  "next": 25,
+  "labels": [
+    "Design",
+    "Frontend",
+    "Backend",
+    "Research",
+    "Content",
+    "Bug"
+  ],
+  "modules": [
+    "Website",
+    "Dashboard",
+    "Mobile app"
+  ],
+  "lanes": [
+    "Backlog",
+    "In progress",
+    "In review",
+    "Done"
+  ],
+  "items": [
+    {
+      "id": 24,
+      "title": "Explore new onboarding flows",
+      "lane": "Backlog",
+      "type": "Feature",
+      "priority": "Medium",
+      "labels": [
+        "Research"
+      ],
+      "module": "Mobile app",
+      "due": "2025-01-05",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 23,
+      "title": "Build pricing page",
+      "lane": "Backlog",
+      "type": "Task",
+      "priority": "High",
+      "labels": [
+        "Frontend",
+        "Content"
+      ],
+      "module": "Website",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 22,
+      "title": "Add keyboard shortcuts",
+      "lane": "Backlog",
+      "type": "Improvement",
+      "priority": "Low",
+      "labels": [
+        "Frontend"
+      ],
+      "module": "Dashboard",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 21,
+      "title": "Audit color contrast",
+      "lane": "Backlog",
+      "type": "Task",
+      "priority": "Medium",
+      "labels": [
+        "Design"
+      ],
+      "module": "Website",
+      "due": "2025-01-08",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 20,
+      "title": "Redesign project overview",
+      "lane": "In progress",
+      "type": "Feature",
+      "priority": "High",
+      "labels": [
+        "Design"
+      ],
+      "module": "Dashboard",
+      "due": "2025-01-03",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 19,
+      "title": "Fix sidebar on small screens",
+      "lane": "In progress",
+      "type": "Bug",
+      "priority": "Urgent",
+      "labels": [
+        "Bug",
+        "Frontend"
+      ],
+      "module": "Mobile app",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 18,
+      "title": "Set up email notifications",
+      "lane": "In progress",
+      "type": "Task",
+      "priority": "Medium",
+      "labels": [
+        "Backend"
+      ],
+      "module": "Dashboard",
+      "due": "2025-01-06",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 17,
+      "title": "Create a new icon set",
+      "lane": "In review",
+      "type": "Task",
+      "priority": "Medium",
+      "labels": [
+        "Design"
+      ],
+      "module": "Mobile app",
+      "due": "2025-01-04",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 16,
+      "title": "Update API documentation",
+      "lane": "In review",
+      "type": "Improvement",
+      "priority": "Low",
+      "labels": [
+        "Content",
+        "Backend"
+      ],
+      "module": "Dashboard",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 15,
+      "title": "Design sign-in screen",
+      "lane": "Done",
+      "type": "Task",
+      "priority": "High",
+      "labels": [
+        "Design"
+      ],
+      "module": "Mobile app",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 14,
+      "title": "Set up project repository",
+      "lane": "Done",
+      "type": "Task",
+      "priority": "Medium",
+      "labels": [
+        "Backend"
+      ],
+      "module": "Dashboard",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 13,
+      "title": "Write landing page copy",
+      "lane": "Done",
+      "type": "Task",
+      "priority": "Low",
+      "labels": [
+        "Content"
+      ],
+      "module": "Website",
+      "due": "",
+      "notes": "",
+      "archived": false
+    },
+    {
+      "id": 12,
+      "title": "Map the user journey",
+      "lane": "Done",
+      "type": "Feature",
+      "priority": "Medium",
+      "labels": [
+        "Research"
+      ],
+      "module": "Website",
+      "due": "",
+      "notes": "",
+      "archived": false
+    }
+  ]
+}

@@ -1,3 +1,17 @@
+import type { Board, Options, Field } from "./generated";
+import type { Column } from "./model";
+import type { Editor, Save, DisplayProps } from "./ui";
+import type { LucideIcon } from "lucide-react";
+type Preset = [
+  string,
+  LucideIcon,
+  string,
+  string,
+  string[],
+  string[],
+  string,
+  string,
+];
 import React, { useState } from "react";
 import {
   Columns3,
@@ -38,7 +52,7 @@ const tabs = {
   Appearance: Palette,
   "My view": Eye,
 };
-const presets = [
+const presets: Preset[] = [
   [
     "Everyday",
     CheckSquare,
@@ -80,9 +94,9 @@ const presets = [
     "💼",
   ],
 ];
-function rolesFor(p) {
+function rolesFor(p: Board) {
   return {
-    start: Math.max(0, p.lanes.indexOf(p.options?.start)),
+    start: Math.max(0, p.lanes.indexOf(p.options?.start ?? "")),
     progress: p.lanes.indexOf(progressLane(p)),
     done: p.lanes.indexOf(doneLane(p)),
   };
@@ -95,7 +109,19 @@ function newId() {
     ).join("-")
   );
 }
-function Role({ label, columns, value, set, optional }) {
+function Role({
+  label,
+  columns,
+  value,
+  set,
+  optional,
+}: {
+  label: string;
+  columns: Column[];
+  value: number | undefined;
+  set: (n: number) => void;
+  optional?: boolean;
+}) {
   return (
     <label>
       {label}
@@ -120,15 +146,25 @@ export function SettingsPanel({
   change,
   initialTab,
   focusLane,
-}) {
+}: Editor<Board> &
+  DisplayProps & {
+    p: Board;
+    save: Save;
+    close: () => void;
+    initialTab: string;
+    focusLane: string | null;
+  }) {
   const [tab, go] = useState(initialTab);
   const [columns, setColumns] = useState(() => initialColumns(p));
-  const [mapping, setMapping] = useState(null);
+  const [mapping, setMapping] = useState<Map<string, number> | null>(null);
   const [roles, setRoles] = useState(() => rolesFor(p));
   const [local, localEdit] = useState(view);
   const [typeText, types] = useState(cardTypes(p).join(", "));
   const [error, warn] = useState("");
-  const options = draft.options || {
+  const options: Options = draft.options || {
+    start: p.lanes[0],
+    limits: {},
+    colors: {},
     singular: noun(p),
     plural: plural(p),
     hidden: [],
@@ -137,9 +173,18 @@ export function SettingsPanel({
     fields: [],
     types: cardTypes(p),
   };
-  const patch = (values) =>
+  const patch = (values: Partial<Options>) =>
     edit({ ...draft, options: { ...options, ...values } });
-  function preset([title, , singular, plural, lanes, kinds, gradient, icon]) {
+  function preset([
+    title,
+    ,
+    singular,
+    plural,
+    lanes,
+    kinds,
+    gradient,
+    icon,
+  ]: Preset) {
     const next = {
       ...draft,
       lanes,
@@ -162,33 +207,33 @@ export function SettingsPanel({
     setRoles(rolesFor(next));
     warn("");
   }
-  const modify = (j, values) =>
+  const modify = (j: number, values: Partial<Column>) =>
     setColumns(columns.map((c, i) => (i === j ? { ...c, ...values } : c)));
-  function move(index, delta) {
+  function move(index: number, delta: number) {
     const next = columns.slice();
     next.splice(index + delta, 0, ...next.splice(index, 1));
     setColumns(next);
   }
-  function remove(c) {
+  function remove(c: Column) {
     const remaining = columns.filter((x) => x !== c);
     setColumns(remaining);
-    const done = c.id === roles.done ? remaining.at(-1).id : roles.done;
+    const done = c.id === roles.done ? remaining.at(-1)!.id : roles.done;
     setRoles({
       start: roles.start === c.id ? remaining[0].id : roles.start,
       done,
       progress: [done, c.id].includes(roles.progress) ? -1 : roles.progress,
     });
   }
-  function field(j, values) {
+  function field(j: number, values: Partial<Field>) {
     patch({
       fields: options.fields.map((f, i) => (i === j ? { ...f, ...values } : f)),
     });
   }
-  function fail(section, message) {
+  function fail(section: string, message: string) {
     go(section);
     warn(message);
   }
-  async function submit(e) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const kinds = typeText
       .split(",")
@@ -257,20 +302,22 @@ export function SettingsPanel({
       roles,
       mapping,
     );
-    const mapped = (lane) =>
+    const mapped = (lane?: string) =>
       columns
         .find((c) =>
-          mapping ? c.id === mapping.get(lane) : c.original === lane,
+          mapping ? c.id === mapping.get(lane ?? "") : c.original === lane,
         )
         ?.name.trim();
     if (await save(next))
       change({
         ...local,
-        collapsed: local.collapsed.map(mapped).filter(Boolean),
+        collapsed: local.collapsed.map(mapped).filter((x) => x !== undefined),
         filter: {
           ...local.filter,
           lane: mapped(local.filter.lane),
-          type: kinds.includes(local.filter.type) ? local.filter.type : "",
+          type: kinds.includes(local.filter.type ?? "")
+            ? local.filter.type
+            : "",
         },
       });
   }
@@ -305,7 +352,7 @@ export function SettingsPanel({
                 />
               </label>
               <div className="grid">
-                {["singular", "plural"].map((key) => (
+                {(["singular", "plural"] as const).map((key) => (
                   <label key={key}>
                     {key === "singular" ? "One card" : "Many cards"}
                     <input
@@ -491,7 +538,7 @@ export function SettingsPanel({
               </button>
               <h3>Progress tracking</h3>
               <div className="grid">
-                {["progress", "done"].map((key) => (
+                {(["progress", "done"] as const).map((key) => (
                   <Role
                     key={key}
                     label={key === "done" ? "Completed" : "In progress"}

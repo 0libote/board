@@ -1,20 +1,23 @@
-FROM node:24-bookworm-slim AS build
+FROM oven/bun:1.4.5 AS web
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY index.html ./
-COPY src ./src
-RUN npm run build && npm prune --omit=dev
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY index.html tsconfig.json ./
+COPY src src
+RUN bun --bun run build
 
-FROM node:24-bookworm-slim
+FROM rust:1.98-trixie AS build
 WORKDIR /app
-RUN mkdir /data && chown node:node /data
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY backend backend
+COPY --from=web /app/dist dist
+RUN cargo build --locked --release && mkdir /data
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build --chown=1000:1000 /data /data
+COPY --from=build /app/target/release/board /board
+USER 1000:1000
 ENV DATA_DIR=/data HOST=0.0.0.0
-COPY --from=build /app/dist ./dist
-COPY --from=build /app/node_modules ./node_modules
-COPY src/model.js ./src/model.js
-COPY package.json server.js auth.js workspace.js ./
-USER node
 EXPOSE 8080
-HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1))"
-CMD ["node","server.js"]
+HEALTHCHECK CMD ["/board","--health"]
+ENTRYPOINT ["/board"]

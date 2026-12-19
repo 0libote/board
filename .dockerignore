@@ -5,3 +5,5 @@ data/
 
 *.sqlite
 .git
+target/
+test-results/
