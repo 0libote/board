@@ -1,20 +1,14 @@
 .shell aside,
-.shell aside header,
-.shell aside .icon {
-  color: #e1e6f4;
+.shell aside header {
+  color: var(--text);
 }
-.shell aside .sectionTitle,
-.shell aside .sectionTitle .icon {
-  color: #afb9d2;
-}
-.shell aside :is(.active, button:hover) {
-  color: white;
-  background: #ffffff16;
+.shell aside header {
+  gap: 8px;
 }
 .shell[data-mode] aside button.active {
-  color: white;
-  background: #1017284f;
-  box-shadow: inset 0 0 0 1px #ffffff0c;
+  color: var(--tone);
+  background: var(--soft);
+  box-shadow: inset 3px 0 var(--focus);
 }
 .shell aside .logo {
   width: 28px;
@@ -25,9 +19,9 @@
   width: 17px;
 }
 .shell aside .find {
-  background: #0e142640;
-  color: #cdd5e8;
-  box-shadow: inset 0 0 0 1px #ffffff14;
+  background: var(--field);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
   margin: 3px 0 12px;
   min-height: 30px;
 }
@@ -36,7 +30,7 @@
   font: inherit;
   font-size: 11px;
   padding: 0;
-  color: #aebad4;
+  color: inherit;
   white-space: nowrap;
 }
 aside .sectionTitle {
@@ -50,13 +44,13 @@ aside .profile {
   align-items: center;
   gap: 9px;
   padding: 12px 6px 0;
-  border-top: 1px solid #ffffff20;
+  border-top: 1px solid var(--line);
   margin-top: 10px;
   font-size: 13px;
 }
 .profile span {
-  background: #e0e7ff;
-  color: #283959;
+  background: var(--soft);
+  color: var(--tone);
   border-radius: 50%;
   width: 26px;
   height: 26px;
@@ -70,7 +64,7 @@ aside svg {
   height: 16px;
 }
 .shell main header {
-  background: light-dark(#ffffff2b, #ffffff04);
+  background: color-mix(in srgb, var(--canvas) 70%, transparent);
   border-color: var(--line);
 }
 .shell main header .count {
@@ -114,8 +108,8 @@ aside svg {
   height: 14px;
 }
 .card .chip {
-  background: light-dark(#ffffffa6, #ffffff08);
-  border: 1px solid light-dark(#1c243312, #ffffff17);
+  background: var(--hover);
+  border: none;
   min-height: 19px;
 }
 .card .date {
@@ -157,11 +151,11 @@ aside svg {
   padding: 4px;
   border-radius: 50%;
   color: var(--text);
-  background: light-dark(#ffffffbd, #ffffff10);
+  background: var(--surface);
   box-shadow: 0 1px 2px #16172616;
 }
 .shell .lane .icon:hover {
-  background: var(--surface);
+  background: var(--soft);
 }
 .lane .count {
   border-radius: 20px;
@@ -335,7 +329,7 @@ aside svg {
   padding: 8px 18px;
 }
 .shell :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 @media (max-width: 980px) {

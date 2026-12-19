@@ -1,17 +1,31 @@
 .shell[data-mode] {
   color-scheme: light;
-  --surface: light-dark(#fff, #282c36);
-  --text: light-dark(#202634, #f4f6fb);
-  --muted: light-dark(#636c7e, #afb9cd);
-  --line: light-dark(#25324d1c, #eef3ff21);
-  --wash: light-dark(#ffffff75, #181522cc);
-  --canvas: light-dark(#fff, #181d28);
-  --soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  --tone: color-mix(in srgb, var(--accent) 62%, var(--text));
-  --rail: color-mix(in srgb, #202a43, var(--b) calc(var(--tint) * 0.35));
-  background: linear-gradient(145deg, var(--rail), #343856 64%, #333249);
-  padding: 6px 6px 6px 0;
+  --canvas: light-dark(#fafafa, #000);
+  --surface: light-dark(#fff, #171717);
+  --field: light-dark(#fafafa, #0e0e0e);
+  --text: light-dark(#202020, #f3f3f3);
+  --muted: light-dark(#565656, #b2b2b2);
+  --line: light-dark(#19191920, #ffffff1f);
+  --hover: light-dark(#1919190e, #ffffff10);
+  --column: light-dark(#26262609, #ffffff09);
+  --control: light-dark(#1919192e, #ffffff30);
+  --danger: light-dark(#ad2140, #ff9aab);
+  --soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --tone: color-mix(in srgb, var(--accent) 38%, var(--text));
+  --focus: color-mix(in srgb, var(--accent) 48%, var(--text));
+  background: var(--rail);
   color: var(--text);
+}
+.shell[data-mode],
+.mini-board {
+  --rail: light-dark(
+    color-mix(in srgb, #fafafa, var(--b) calc(var(--tint) * 0.09)),
+    color-mix(in srgb, #080808, var(--b) calc(var(--tint) * 0.12))
+  );
+}
+[data-palette="Mono"] :is(.card-type, .priority) svg {
+  color: var(--muted);
+  fill: none;
 }
 .shell[data-mode="Dark"] {
   color-scheme: dark;
@@ -27,18 +41,27 @@
   opacity: 0.08;
   background-image: url("./grain.svg");
 }
-[data-mode] main {
-  background: linear-gradient(
-    118deg,
-    color-mix(in srgb, light-dark(var(--a), #242c3b) 48%, var(--canvas)),
-    color-mix(in srgb, light-dark(var(--c), #262832) 44%, var(--canvas))
+[data-mode] main,
+.mini-board {
+  --start: light-dark(
+    color-mix(in srgb, var(--a) 16%, var(--canvas)),
+    color-mix(in srgb, var(--a) 6%, var(--canvas))
   );
-  border: 0;
+  --end: light-dark(
+    color-mix(in srgb, var(--c) 14%, var(--canvas)),
+    color-mix(in srgb, var(--c) 6%, var(--canvas))
+  );
+  background:
+    radial-gradient(ellipse at 100% 0%, var(--end), transparent 72%),
+    linear-gradient(145deg, var(--start), var(--canvas) 85%);
 }
-@media (min-width: 761px) {
-  [data-mode] main:first-child {
-    margin-left: 6px;
-  }
+[data-mode] main {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-mode] aside {
+  box-shadow: inset -1px 0 var(--line);
 }
 [data-mode]
   :is(
@@ -74,27 +97,50 @@
   background: var(--soft);
 }
 [data-mode] :is(button, a):hover {
-  background: var(--line);
+  background: var(--hover);
 }
 [data-mode] :is(.primary, .logo) {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 [data-mode] .primary:hover {
-  background: color-mix(in srgb, var(--accent), black 12%);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in srgb, var(--on-accent) 40%, transparent);
 }
-[data-mode] :is(article, .count, .views, .choices button) {
-  background: light-dark(#20283c0e, #05091630);
+[data-mode] article {
+  background: var(--column);
+  scrollbar-color: var(--control) transparent;
+}
+[data-mode] :is(.count, .views, .choices button) {
+  background: var(--hover);
+  border-color: var(--line);
+}
+[data-mode] :is(.modal, .selected, .card) {
+  background: var(--surface);
   border-color: var(--line);
 }
 [data-mode]
-  :is(.modal, .selected, .card, .modal input, select, textarea, .quick input) {
-  background: var(--surface);
-  border-color: var(--line);
+  :is(.modal input, select, textarea, .quick input, .dashboard input) {
+  background: var(--field);
+  border-color: var(--control);
+}
+[data-mode] :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+[data-mode] .inspector > input {
+  background: transparent;
+}
+[data-mode] :is([role="alert"], .blocked) {
+  color: var(--danger);
 }
 [data-glass="true"] .card {
   background: light-dark(#ffffff80, #ffffff0d);
   border-color: #ffffff25;
+}
+[data-mode] .overlay:not(.floating),
+[data-mode] .scrim {
+  background: light-dark(#15151538, #0007);
 }
 [data-mode] article.over {
   background: var(--soft);
@@ -148,13 +194,10 @@
 [data-density="Compact"] .board:not(.list) .tags:not(:empty) {
   margin-top: 6px;
 }
-[data-mode] .blocked {
-  color: light-dark(#bf3557, #fc96b4);
-}
 [data-mode] input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--focus);
   margin: 0;
   flex: none;
 }
@@ -165,7 +208,7 @@
 }
 [data-mode] input[type="range"] {
   padding: 0;
-  accent-color: var(--accent);
+  accent-color: var(--focus);
 }
 .tick {
   display: flex;
@@ -176,21 +219,130 @@
   cursor: pointer;
   text-transform: none;
 }
-.swatches {
+.swatches button > span:last-child {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.swatches,
+.appearance-options,
+.custom-colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.swatches,
+.custom-colors {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.palette-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.palette-name::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .swatches button {
-  flex: 1;
-  height: 40px;
-  border: 2px solid transparent;
-  padding: 0;
-  justify-content: center;
-  color: #262536;
+  display: block;
+  padding: 3px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+.swatches button > span:last-child {
+  padding: 5px 6px 2px;
+  min-height: 24px;
 }
 .swatches button[aria-pressed="true"] {
-  border-color: var(--accent);
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px var(--tone);
 }
+.mini-board {
+  display: flex;
+  border-radius: 5px;
+  overflow: hidden;
+  height: 54px;
+  border: 1px solid var(--line);
+  gap: 5px;
+  padding-right: 5px;
+}
+.mini-board::before {
+  content: "";
+  width: 20%;
+  background:
+    linear-gradient(var(--accent), var(--accent)) 5px 6px / 8px 8px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 5px 20px / calc(100% - 10px)
+      4px no-repeat,
+    var(--rail);
+}
+.mini-board span {
+  flex: 1;
+  margin-top: 9px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--surface);
+  outline: 1px solid var(--line);
+  box-shadow: 0 18px var(--surface);
+}
+.mini-board span:nth-child(2) {
+  height: 23px;
+  box-shadow: none;
+}
+.colour-field {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  min-width: 0;
+}
+.colour-field > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  padding: 5px;
+  background: var(--field);
+}
+.shell .pref-body .colour-field input {
+  padding: 0;
+  border: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--text);
+}
+.shell .colour-field input[type="color"] {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.colour-field input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colour-field input::-webkit-color-swatch {
+  border: 0;
+}
+.colour-field > div:has(input:invalid) {
+  border-color: var(--danger);
+}
+@media (max-width: 620px) {
+  .swatches {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .appearance-options,
+  .custom-colors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .dashboard {
   padding: clamp(16px, 3vw, 42px);
   overflow: auto;
@@ -237,8 +389,21 @@
   display: block;
   width: 100%;
   height: 9px;
-  accent-color: var(--accent);
   margin-top: 9px;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--line);
+}
+.dashboard progress::-webkit-progress-bar {
+  background: transparent;
+}
+.dashboard progress::-webkit-progress-value {
+  background: var(--focus);
+}
+.dashboard progress::-moz-progress-bar {
+  background: var(--focus);
 }
 .panels section > button,
 .results button {
@@ -371,15 +536,6 @@ kbd {
   [data-mode] .modal :is(input, select, textarea) {
     min-width: 0;
   }
-}
-[data-mode] .active {
-  color: light-dark(
-    color-mix(in srgb, var(--accent) 60%, #151425),
-    color-mix(in srgb, var(--accent) 38%, white)
-  );
-}
-[data-mode] .quick input {
-  background: var(--surface);
 }
 [data-mode] .swim details .board {
   align-items: stretch;
