@@ -108,16 +108,51 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toContainText("Changed elsewhere");
   });
 
+  await test.step("follow system colours and respect an explicit light theme", async () => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(button("New card")).toHaveCSS(
+      "background-color",
+      "rgb(243, 243, 243)",
+    );
+    await expect(card.locator(".card-type svg")).toHaveCSS(
+      "color",
+      "rgb(178, 178, 178)",
+    );
+    await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
+    await button("Board settings").click();
+    await button("Appearance").click();
+    await page
+      .getByRole("combobox", { name: "Appearance" })
+      .selectOption("Light");
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await button("Cancel").click();
+    await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
+    await page.emulateMedia({ colorScheme: "light" });
+    await button("Filter").click();
+    await expect(page.locator(".floating")).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    await button("Close").click();
+  });
+
   await test.step("keep custom colours across preset changes and reload", async () => {
     await button("Board settings").click();
     await button("Appearance").click();
+    await expect(button("Mono")).toHaveAttribute("aria-pressed", "true");
     await button("Forest").click();
     await button("Custom").click();
     await expect(page.getByLabel("Sidebar", { exact: true })).toHaveValue(
       "#13584e",
     );
-    await page.getByLabel("Gradient start").fill("#123456");
-    await page.getByLabel("Accent").fill("#ffffee");
+    const hex = page.getByLabel("Gradient start hex");
+    await hex.fill("#12");
+    await expect(hex).not.toHaveJSProperty("validationMessage", "");
+    await hex.fill("123456");
+    await expect(
+      page.getByLabel("Gradient start", { exact: true }),
+    ).toHaveValue("#123456");
+    await page.getByLabel("Accent", { exact: true }).fill("#ffffee");
     await expect(button("Save changes")).toHaveCSS("color", "rgb(0, 0, 0)");
     await button("Ocean").click();
     await button("Save changes").click();
@@ -127,8 +162,12 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Appearance").click();
     await expect(button("Ocean")).toHaveAttribute("aria-pressed", "true");
     await button("Custom").click();
-    await expect(page.getByLabel("Gradient start")).toHaveValue("#123456");
-    await expect(page.getByLabel("Accent")).toHaveValue("#ffffee");
+    await expect(
+      page.getByLabel("Gradient start", { exact: true }),
+    ).toHaveValue("#123456");
+    await expect(page.getByLabel("Accent", { exact: true })).toHaveValue(
+      "#ffffee",
+    );
     await button("Save changes").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.reload();

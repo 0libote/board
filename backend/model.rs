@@ -188,7 +188,7 @@ impl Theme {
                 .as_ref()
                 .is_none_or(|colors| colors.iter().all(|c| color(c)))
             && match self.gradient.as_str() {
-                "Lilac" | "Ocean" | "Citrus" | "Rose" | "Forest" | "Slate" => true,
+                "Mono" | "Lilac" | "Ocean" | "Citrus" | "Rose" | "Forest" | "Slate" => true,
                 "Custom" => self
                     .custom
                     .as_ref()
