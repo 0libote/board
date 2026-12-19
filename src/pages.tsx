@@ -1,3 +1,4 @@
+import { Confirmation } from "./confirmation";
 import type { Task, Board, Theme } from "./generated";
 import type { Editor, Save, Navigate, Group } from "./ui";
 import React, { useState } from "react";
@@ -216,9 +217,12 @@ export function Appearance({ draft, edit }: Editor<Board>) {
         )}
       </div>
       <label>
-        Sidebar tint
+        <span className="tint-label">
+          Sidebar tint <span aria-hidden="true">{theme.tint}%</span>
+        </span>
         <input
           type="range"
+          style={{ "--fill": theme.tint + "%" } as React.CSSProperties}
           value={theme.tint}
           onChange={(e) => set("tint", +e.target.value)}
         />
@@ -272,6 +276,7 @@ export function Dashboard({
   save: Save;
   addGroup: (group: Group) => void;
 }) {
+  const [removing, setRemoving] = useState<string>();
   const [editing, setEditing] = useState<{
     name: string;
     old: string;
@@ -340,6 +345,22 @@ export function Dashboard({
   return (
     <div className="dashboard">
       <h1>{page}</h1>
+      {removing && (
+        <Confirmation
+          title={labels ? "Delete label?" : "Delete module?"}
+          description={
+            "“" +
+            removing +
+            "” will be removed from all items. The items will be kept."
+          }
+          action={labels ? "Delete label" : "Delete module"}
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => {
+            setRemoving(undefined);
+            save(changeGroup(p, group, removing, ""));
+          }}
+        />
+      )}
       <button
         className="primary"
         onClick={() => {
@@ -420,10 +441,7 @@ export function Dashboard({
                     <IconButton
                       label={"Delete " + name}
                       icon={Trash2}
-                      onClick={() =>
-                        confirm("Remove " + name + " from all items?") &&
-                        save(changeGroup(p, group, name, ""))
-                      }
+                      onClick={() => setRemoving(name)}
                     />
                   </div>
                   <Progress p={p} items={scoped} />

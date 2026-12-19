@@ -194,22 +194,6 @@
 [data-density="Compact"] .board:not(.list) .tags:not(:empty) {
   margin-top: 6px;
 }
-[data-mode] input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--focus);
-  margin: 0;
-  flex: none;
-}
-[data-mode] input[type="color"] {
-  height: 38px;
-  padding: 3px;
-  cursor: pointer;
-}
-[data-mode] input[type="range"] {
-  padding: 0;
-  accent-color: var(--focus);
-}
 .tick {
   display: flex;
   flex-direction: row;
@@ -323,12 +307,6 @@
   height: 28px;
   border-radius: 5px;
   overflow: hidden;
-}
-.colour-field input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-.colour-field input::-webkit-color-swatch {
-  border: 0;
 }
 .colour-field > div:has(input:invalid) {
   border-color: var(--danger);

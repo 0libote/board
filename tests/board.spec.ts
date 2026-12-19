@@ -108,6 +108,23 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toContainText("Changed elsewhere");
   });
 
+  await test.step("edit dates and cancel a discard without leaving the card", async () => {
+    await card.click();
+    const due = page.getByLabel("Due date", { exact: true });
+    await button("Today").click();
+    await expect(due).not.toHaveValue("");
+    await button("Clear").click();
+    await expect(due).toHaveValue("");
+    await title.fill("");
+    await button("Close").click();
+    const prompt = page.getByRole("alertdialog");
+    await prompt.getByRole("button", { name: "Cancel" }).click();
+    await expect(title).toHaveValue("");
+    await button("Close").click();
+    await button("Discard changes").click();
+    await expect(card).toContainText("Changed elsewhere");
+  });
+
   await test.step("follow system colours and respect an explicit light theme", async () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(button("New card")).toHaveCSS(
@@ -121,10 +138,16 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
     await button("Board settings").click();
     await button("Appearance").click();
-    await page
-      .getByRole("combobox", { name: "Appearance" })
-      .selectOption("Light");
+    const mode = page.getByRole("combobox", { name: "Appearance" });
+    await mode.click();
+    await page.keyboard.press("Escape");
+    await expect(mode).toBeVisible();
+    await mode.selectOption("Light");
     await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await page.getByLabel("Glass cards").check();
+    await expect(page.locator(".shell")).toHaveAttribute("data-glass", "true");
+    await page.getByRole("slider").press("ArrowRight");
+    await expect(page.getByText("66%")).toBeVisible();
     await button("Cancel").click();
     await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
     await page.emulateMedia({ colorScheme: "light" });
@@ -201,11 +224,20 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       1,
     );
     await card.click();
-    page.once("dialog", (d) => d.accept());
+    await button("Delete item").click();
+    const confirmation = page.getByRole("alertdialog");
+    await expect(confirmation).toContainText("Changed elsewhere");
+    await expect(
+      confirmation.getByRole("button", { name: "Cancel" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toHaveCount(0);
+    await expect(button("Delete item")).toBeFocused();
+    await button("Delete item").click();
     const removed = page.waitForResponse(
       (r) => r.request().method() === "DELETE",
     );
-    await button("Delete item").click();
+    await button("Delete permanently").click();
     expect((await removed).status()).toBe(204);
     await expect(card).toHaveCount(0);
     expect((await api.get("/api/tasks/1")).status()).toBe(404);

@@ -289,12 +289,28 @@ aside svg {
   padding: 12px 0;
   border-block: 1px solid var(--line);
 }
-.properties label:not(.tick) {
+.properties > :is(label:not(.tick), .due-field) {
   display: grid;
   grid-template-columns: minmax(90px, 32%) minmax(0, 1fr);
+  gap: 7px;
   align-items: center;
   text-transform: none;
   overflow-wrap: anywhere;
+}
+.due-field > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.due-field input {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.due-field button {
+  font-size: 12px;
+  color: var(--tone);
+  background: var(--soft);
+  padding: 5px 8px;
 }
 .shell .properties :is(select, input:not([type="checkbox"])) {
   padding: 8px;
@@ -304,9 +320,6 @@ aside svg {
 }
 .shell .properties :is(select, input):hover {
   border-color: var(--line);
-}
-.shell select option {
-  background: var(--surface);
 }
 .inspector .choices i {
   margin: 0;

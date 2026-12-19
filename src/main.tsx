@@ -1,3 +1,4 @@
+import { Confirmation } from "./confirmation";
 import type { Task, Board as Project, Workspace } from "./generated";
 import type { Group, Filters, InputField } from "./ui";
 type Dialog =
@@ -51,6 +52,7 @@ import {
 import { IconButton, Select, ItemEditor, priorities, colors } from "./items";
 import "./features.css";
 import "./workspace.css";
+import "./controls.css";
 import { endpoint, persist, type Mutation } from "./api";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
 function App({ initial, username }: { initial: Workspace; username: string }) {
@@ -267,11 +269,12 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
     search("");
     setFilter(emptyFilter);
   };
+  const [discarding, setDiscarding] = useState(false);
   function close() {
     if (busy) return;
     if (dirty && !error && draft.title.trim())
       return update({ ...draft, title: draft.title.trim() });
-    if (dirty && !confirm("Discard unsaved changes?")) return;
+    if (dirty) return setDiscarding(true);
     show(null);
   }
   const [section, setSection] = useState<{ tab: string; lane: string | null }>({
@@ -301,6 +304,18 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       {...themeProps(dialog === "settings" ? settingsDraft.theme : p.theme)}
       inert={busy && !auto}
     >
+      {discarding && (
+        <Confirmation
+          title="Discard unsaved changes?"
+          description="Your last saved version will be kept."
+          action="Discard changes"
+          onCancel={() => setDiscarding(false)}
+          onConfirm={() => {
+            setDiscarding(false);
+            show(null);
+          }}
+        />
+      )}
       {sidebar && (
         <>
           <div className="scrim" onClick={() => setSidebar(false)} />
@@ -612,7 +627,8 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
             if (el && !el.contains(document.activeElement)) el.focus();
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") close();
+            if (e.key === "Escape" && !(e.target instanceof HTMLOptionElement))
+              close();
           }}
         >
           <div

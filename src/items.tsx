@@ -1,3 +1,4 @@
+import { Confirmation } from "./confirmation";
 import type { Task, Board } from "./generated";
 import type { Editor, InputField, Save, Update, View } from "./ui";
 import type { LucideIcon } from "lucide-react";
@@ -7,6 +8,7 @@ import {
   removeItem,
   blocked,
   doneLane,
+  day,
   enabled,
   cardTypes,
   noun,
@@ -299,6 +301,8 @@ export function ItemEditor({
   close: () => void;
 }) {
   const [history, tab] = useState(false);
+  const dueId = React.useId();
+  const [deleting, setDeleting] = useState(false);
 
   function choice(
     label: string,
@@ -409,10 +413,20 @@ export function ItemEditor({
               );
             })}
             {enabled(p, "Due date") && (
-              <label>
-                Due date
-                <input type="date" {...field("due")} />
-              </label>
+              <div className="due-field">
+                <label htmlFor={dueId}>Due date</label>
+                <div>
+                  <input id={dueId} type="date" {...field("due")} />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      edit({ ...draft, due: draft.due ? "" : day() })
+                    }
+                  >
+                    {draft.due ? "Clear" : "Today"}
+                  </button>
+                </div>
+              </div>
             )}
           </div>
           {p.labels.length > 0 && enabled(p, "Labels") && (
@@ -470,11 +484,25 @@ export function ItemEditor({
                 <IconButton
                   icon={Trash2}
                   label="Delete item"
-                  onClick={() =>
-                    confirm("Delete this item permanently?") &&
-                    save(removeItem(p, draft.id), { remove: draft.id })
-                  }
+                  onClick={() => setDeleting(true)}
                 />
+                {deleting && (
+                  <Confirmation
+                    title={"Delete " + p.key + "-" + draft.id + "?"}
+                    description={
+                      "“" +
+                      (draft.title.trim() || "Untitled") +
+                      "” and its history will be permanently deleted."
+                    }
+                    action="Delete permanently"
+                    busy={busy}
+                    onCancel={() => setDeleting(false)}
+                    onConfirm={() => {
+                      setDeleting(false);
+                      save(removeItem(p, draft.id), { remove: draft.id });
+                    }}
+                  />
+                )}
               </>
             )}
             <em />
