@@ -13,7 +13,7 @@
 }
 .shell[data-mode] aside button.active {
   color: white;
-  background: #1017284f;
+  background: light-dark(#1017284f, #ffffff14);
   box-shadow: inset 0 0 0 1px #ffffff0c;
 }
 .shell aside .logo {
@@ -25,7 +25,7 @@
   width: 17px;
 }
 .shell aside .find {
-  background: #0e142640;
+  background: light-dark(#0e142640, #ffffff0d);
   color: #cdd5e8;
   box-shadow: inset 0 0 0 1px #ffffff14;
   margin: 3px 0 12px;

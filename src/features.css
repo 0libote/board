@@ -1,14 +1,17 @@
 .shell[data-mode] {
   color-scheme: light;
-  --surface: light-dark(#fff, #282c36);
-  --text: light-dark(#202634, #f4f6fb);
-  --muted: light-dark(#636c7e, #afb9cd);
-  --line: light-dark(#25324d1c, #eef3ff21);
+  --surface: light-dark(#fff, #151517);
+  --text: light-dark(#202634, #f2f2f3);
+  --muted: light-dark(#636c7e, #ababaf);
+  --line: light-dark(#25324d1c, #ffffff1c);
   --wash: light-dark(#ffffff75, #181522cc);
-  --canvas: light-dark(#fff, #181d28);
+  --canvas: light-dark(#fff, #000);
   --soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --tone: color-mix(in srgb, var(--accent) 36%, var(--text));
-  --rail: color-mix(in srgb, #111827, var(--b) calc(var(--tint) * 0.36));
+  --rail: light-dark(
+    color-mix(in srgb, #111827, var(--b) calc(var(--tint) * 0.36)),
+    color-mix(in srgb, black, var(--b) calc(var(--tint) * 0.12))
+  );
   background: linear-gradient(
     165deg,
     var(--rail),
@@ -35,11 +38,11 @@
 .mini-board {
   --start: light-dark(
     color-mix(in srgb, var(--a) 36%, white),
-    color-mix(in srgb, var(--a) 17%, var(--canvas))
+    color-mix(in srgb, var(--a) 6%, var(--canvas))
   );
   --end: light-dark(
     color-mix(in srgb, var(--c) 32%, white),
-    color-mix(in srgb, var(--c) 16%, var(--canvas))
+    color-mix(in srgb, var(--c) 6%, var(--canvas))
   );
   background:
     radial-gradient(ellipse at 100% 0%, var(--end), transparent 72%),
@@ -96,7 +99,7 @@
   box-shadow: inset 0 0 0 2px var(--on-accent);
 }
 [data-mode] :is(article, .count, .views, .choices button) {
-  background: light-dark(#20283c0e, #05091630);
+  background: light-dark(#20283c0e, #ffffff08);
   border-color: var(--line);
 }
 [data-mode]
@@ -107,6 +110,10 @@
 [data-glass="true"] .card {
   background: light-dark(#ffffff80, #ffffff0d);
   border-color: #ffffff25;
+}
+[data-mode] .overlay,
+[data-mode] .scrim {
+  background: light-dark(#21183140, #0009);
 }
 [data-mode] article.over {
   background: var(--soft);
