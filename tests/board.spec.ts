@@ -178,11 +178,17 @@ test("embedded assets negotiate compression and isolate private responses", asyn
   expect((await request.get("/api/session")).headers()["cache-control"]).toBe(
     "no-store",
   );
+});
+
+test("cross-site session discovery leaves private data and writes blocked", async ({
+  request,
+}) => {
+  const headers = { "Sec-Fetch-Site": "cross-site" };
+  const session = await request.get("/api/session", { headers });
+  expect(session.status()).toBe(200);
+  expect(session.headers()["cache-control"]).toBe("no-store");
+  expect((await request.get("/api/workspace", { headers })).status()).toBe(403);
   expect(
-    (
-      await request.get("/api/workspace", {
-        headers: { "Sec-Fetch-Site": "cross-site" },
-      })
-    ).status(),
+    (await request.post("/api/logout", { headers, data: {} })).status(),
   ).toBe(403);
 });

@@ -10,8 +10,23 @@ pub(super) fn initialize(db: &Connection) -> Result<()> {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
         let mut boards: Vec<Board> = serde_json::from_str(&projects)?;
+        for board in &mut boards {
+            if board.next > Board::MAX_SAFE_ID {
+                let last = board.items.iter().map(|item| item.id).max().unwrap_or(0);
+                ensure!(
+                    last < Board::MAX_SAFE_ID,
+                    "Card IDs exceed the browser limit. Check backups/pre-rust.sqlite before recovery."
+                );
+                board.next = last + 1;
+            }
+        }
         if boards.len() == 1 {
-            (revision, boards.remove(0))
+            let mut board = boards.remove(0);
+            // The single-board UI has no way to reopen an archived board.
+            if board.archived == Some(true) {
+                board.archived = None;
+            }
+            (revision, board)
         } else {
             db.execute_batch(
                 "CREATE TABLE IF NOT EXISTS before_single_board AS SELECT * FROM workspace",
@@ -26,7 +41,10 @@ pub(super) fn initialize(db: &Connection) -> Result<()> {
             )?,
         )
     };
-    ensure!(board.valid(), "Cannot migrate invalid board");
+    ensure!(
+        board.valid(),
+        "Cannot migrate invalid board. Check backups/pre-rust.sqlite before recovery."
+    );
     let bytes = serde_json::to_vec(&[&board])?.len();
     write_board(db, board, revision, None, bytes)?;
     db.execute_batch("DROP TABLE IF EXISTS workspace")?;

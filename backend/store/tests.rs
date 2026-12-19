@@ -255,3 +255,32 @@ fn manual_snapshot_round_trip_and_invalid_restore() -> Result<()> {
     assert_eq!(read(&open(&path)?)?.projects[0].name, "My board");
     Ok(())
 }
+
+#[test]
+fn single_archived_board_reopens_without_unarchiving_cards() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("board.sqlite");
+    let mut board = demo();
+    board.archived = Some(true);
+    board.items[0].archived = true;
+    drop(legacy(&path, &[board.clone()])?);
+    let mut db = open(&path)?;
+    board.archived = None;
+    let state = read(&db)?;
+    assert_eq!(state.projects, vec![board]);
+    assert_eq!(save(&mut db, state)?, 204);
+    Ok(())
+}
+
+#[test]
+fn oversized_legacy_counter_is_rebuilt_without_renumbering_cards() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("board.sqlite");
+    let mut board = demo();
+    board.next = Board::MAX_SAFE_ID + 1;
+    drop(legacy(&path, &[board.clone()])?);
+    let state = read(&open(&path)?)?;
+    assert_eq!(state.projects[0].items, board.items);
+    assert_eq!(state.projects[0].next, 25);
+    Ok(())
+}
