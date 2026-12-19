@@ -1,0 +1,188 @@
+import { expect, test } from "@playwright/test";
+import type { Workspace } from "../src/generated";
+
+test("owner edits persist, stale writes roll back, and logout revokes access", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const credentials = async () => {
+    await page.getByLabel("Username").fill("reader");
+    await page.locator('input[name="password"]').fill("temporary-password");
+  };
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  const card = page.locator("button.card");
+  const api = page.request;
+
+  await test.step("set up the owner and create a card", async () => {
+    expect((await api.get("/api/workspace")).status()).toBe(401);
+    await page.goto("/");
+    await credentials();
+    await page.locator('input[name="confirm"]').fill("temporary-password");
+    await button("Create account").click();
+    await button("Open my board").click();
+    await button("New card").click();
+    await title.fill("Read a book");
+    await page.getByRole("textbox", { name: "Notes" }).fill("## Chapter one");
+    await button("Preview").click();
+    await expect(
+      page.getByRole("heading", { name: "Chapter one" }),
+    ).toBeVisible();
+    const created = page.waitForResponse(
+      (r) => r.url().endsWith("/api/tasks") && r.request().method() === "POST",
+    );
+    await button("Create card").click();
+    expect((await created).status()).toBe(204);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(card).toContainText("Read a book");
+  });
+
+  await test.step("save only the edited task and inspect history after reload", async () => {
+    await card.click();
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/tasks/1") && r.request().method() === "PATCH",
+    );
+    await title.fill("Read two books");
+    const response = await saved;
+    expect(response.status()).toBe(204);
+    const body = response.request().postDataJSON();
+    expect(Object.keys(body).sort()).toEqual(["item", "revision"]);
+    expect(body.item.title).toBe("Read two books");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(card).toContainText("Read two books");
+    await card.click();
+    await button("History").click();
+    await expect(page.getByText("Read a book → Read two books")).toBeVisible();
+    await button("Close").click();
+  });
+
+  await test.step("a competing revision wins over an optimistic completion", async () => {
+    const { revision, projects }: Workspace = await (
+      await api.get("/api/workspace")
+    ).json();
+    const item = { ...projects[0].items[0], title: "Changed elsewhere" };
+    const other = await api.patch("/api/tasks/1", { data: { revision, item } });
+    expect(other.status()).toBe(204);
+    const pending = Promise.withResolvers<void>();
+    await page.route(
+      "**/api/tasks/1",
+      async (route) => {
+        await pending.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await card.press("Control+Enter");
+      await expect(card).toHaveAttribute("data-complete", "true");
+    } finally {
+      pending.resolve();
+    }
+    await expect(page.getByRole("alert")).toContainText(
+      "Another device updated the board",
+    );
+    await expect(card).toHaveAttribute("data-complete", "false");
+    await button("Reload").click();
+    await expect(card).toContainText("Changed elsewhere");
+    await expect(card).toHaveAttribute("data-complete", "false");
+  });
+
+  await test.step("revoke the session and sign back in", async () => {
+    const cookie = (await page.context().cookies()).find(
+      (c) => c.name === "board_session",
+    );
+    expect(cookie?.httpOnly).toBe(true);
+    await button("Sign out").click();
+    await expect(button("Sign in")).toBeVisible();
+    expect(
+      (
+        await api.get("/api/workspace", {
+          headers: { Cookie: "board_session=" + cookie?.value },
+        })
+      ).status(),
+    ).toBe(401);
+    await credentials();
+    await button("Sign in").click();
+    await expect(card).toContainText("Changed elsewhere");
+  });
+
+  await test.step("save board settings and move and remove a card", async () => {
+    await button("Board settings").click();
+    await page.getByLabel("Board name").fill("Reading");
+    await button("Save changes").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByTitle("Reading")).toBeVisible();
+    const moved = page.waitForResponse((r) =>
+      r.url().includes("/api/tasks/1?before="),
+    );
+    await card.dragTo(page.locator("article").nth(1));
+    expect((await moved).status()).toBe(204);
+    await page.reload();
+    await expect(page.locator("article").nth(1).locator(".card")).toHaveCount(
+      1,
+    );
+    await card.click();
+    page.once("dialog", (d) => d.accept());
+    const removed = page.waitForResponse(
+      (r) => r.request().method() === "DELETE",
+    );
+    await button("Delete item").click();
+    expect((await removed).status()).toBe(204);
+    await expect(card).toHaveCount(0);
+    expect((await api.get("/api/tasks/1")).status()).toBe(404);
+  });
+  await test.step("scroll a virtualized column to its last card", async () => {
+    const state: Workspace = await (await api.get("/api/workspace")).json();
+    const board = state.projects[0];
+    board.items = Array.from({ length: 300 }, (_, i) => ({
+      id: i + 2,
+      title: "Book " + i,
+      notes: "",
+      lane: board.lanes[0],
+      type: "Task",
+      priority: "Medium",
+      module: "",
+      labels: [],
+      due: "",
+      archived: false,
+    }));
+    board.next = 302;
+    expect((await api.put("/api/workspace", { data: state })).status()).toBe(
+      204,
+    );
+    await page.reload();
+    await expect(card.first()).toContainText("Book 0");
+    expect(await card.count()).toBeLessThan(80);
+    const lane = page.locator("article").first();
+    await lane.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(card.last()).toContainText("Book 299");
+    await card.last().click();
+    await expect(title).toHaveValue("Book 299");
+  });
+});
+test("embedded assets negotiate compression and isolate private responses", async ({
+  request,
+}) => {
+  const home = await request.get("/", { headers: { "Accept-Encoding": "br" } });
+  expect(home.headers()["content-encoding"]).toBe("br");
+  expect(home.headers()["cache-control"]).toBe("no-cache");
+  const asset = (await home.text()).match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  expect(asset).toBeTruthy();
+  const js = await request.get(asset!, {
+    headers: { "Accept-Encoding": "br;q=0" },
+  });
+  expect(js.headers()["cache-control"]).toContain("immutable");
+  expect(js.headers()["content-encoding"]).toBeUndefined();
+  expect((await request.get("/api/session")).headers()["cache-control"]).toBe(
+    "no-store",
+  );
+  expect(
+    (
+      await request.get("/api/workspace", {
+        headers: { "Sec-Fetch-Site": "cross-site" },
+      })
+    ).status(),
+  ).toBe(403);
+});

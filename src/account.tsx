@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowRight, Eye, EyeOff, Columns3 } from "lucide-react";
 import "./account.css";
 
-export async function post(action, data = {}) {
+export async function post(action: string, data = {}) {
   return fetch("/api/" + action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -10,7 +10,15 @@ export async function post(action, data = {}) {
   });
 }
 
-function Password({ label, name, login }) {
+function Password({
+  label,
+  name,
+  login,
+}: {
+  name: string;
+  login?: boolean;
+  label: string;
+}) {
   const [visible, toggle] = useState(false);
   return (
     <label>
@@ -35,15 +43,21 @@ function Password({ label, name, login }) {
   );
 }
 
-export function Account({ session, enter }) {
+export function Account({
+  session,
+  enter,
+}: {
+  session: { setup: boolean };
+  enter: () => Promise<void>;
+}) {
   const { setup } = session;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function submit(e) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
-    if (!data.username.trim()) return setError("Enter a username.");
+    if (!String(data.username).trim()) return setError("Enter a username.");
     if (setup && data.password !== data.confirm)
       return setError("The passwords don’t match. Try again.");
     delete data.confirm;

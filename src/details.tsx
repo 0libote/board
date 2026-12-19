@@ -1,8 +1,16 @@
+import type { Board, Task } from "./generated";
+import type { InputField, Editor } from "./ui";
+type ChangeValue =
+  string | boolean | string[] | number[] | Record<string, string> | null;
+type EventRow = { at: string; changes: [string, ChangeValue, ChangeValue][] };
 import React, { useState, useEffect } from "react";
-import Markdown from "react-markdown";
-import gfm from "remark-gfm";
+const Preview = React.lazy(() => import("./preview"));
 import { dependents, cardTypes } from "./model";
-export function Notes({ draft, edit, field }) {
+export function Notes({
+  draft,
+  edit,
+  field,
+}: Editor<Task> & { field: InputField }) {
   const [preview, set] = useState(false);
   return (
     <div className="notes">
@@ -23,46 +31,9 @@ export function Notes({ draft, edit, field }) {
         </button>
       </div>
       {preview ? (
-        <div className="markdown">
-          <Markdown
-            remarkPlugins={[gfm]}
-            skipHtml
-            components={{
-              img: ({ alt }) => <span>{alt}</span>,
-              a: ({ children, href }) => (
-                <a href={href} target="_blank" rel="noreferrer">
-                  {children}
-                </a>
-              ),
-              li: ({ node, children }) => (
-                <li
-                  onClick={(e) => {
-                    if (e.target.tagName !== "INPUT") return;
-                    e.stopPropagation();
-                    const offset = node.position.start.offset;
-                    edit({
-                      ...draft,
-                      notes:
-                        draft.notes.slice(0, offset) +
-                        draft.notes
-                          .slice(offset)
-                          .replace(/\[([ xX])\]/, (_, tick) =>
-                            tick === " " ? "[x]" : "[ ]",
-                          ),
-                    });
-                  }}
-                >
-                  {children}
-                </li>
-              ),
-              input: ({ checked }) => (
-                <input type="checkbox" checked={checked} readOnly />
-              ),
-            }}
-          >
-            {draft.notes || "No notes yet."}
-          </Markdown>
-        </div>
+        <React.Suspense fallback="Loading preview…">
+          <Preview draft={draft} edit={edit} />
+        </React.Suspense>
       ) : (
         <textarea
           placeholder="Add a description or checklist…"
@@ -73,7 +44,11 @@ export function Notes({ draft, edit, field }) {
             if (!(e.ctrlKey || e.metaKey) || !["b", "i"].includes(e.key))
               return;
             e.preventDefault();
-            const { selectionStart: a, selectionEnd: b, value } = e.target;
+            const {
+              selectionStart: a,
+              selectionEnd: b,
+              value,
+            } = e.currentTarget;
             const mark = e.key === "b" ? "**" : "*";
             edit({
               ...draft,
@@ -90,36 +65,55 @@ export function Notes({ draft, edit, field }) {
     </div>
   );
 }
-const display = (v) =>
+const display = (v: ChangeValue) =>
   Array.isArray(v)
     ? v.join(", ") || "None"
     : typeof v === "boolean"
       ? v
         ? "Yes"
         : "No"
-      : v || "None";
-function valid(p, k, v, id) {
-  if (k === "type") return cardTypes(p).includes(v);
+      : String(v || "None");
+function valid(p: Board, k: string, v: ChangeValue, id: number) {
+  if (k === "type") return typeof v === "string" && cardTypes(p).includes(v);
   if (k === "values")
-    return Object.keys(v).every((id) =>
+    return Object.keys(v ?? {}).every((id) =>
       p.options?.fields.some((f) => f.id === id),
     );
   if (k === "blockedBy") {
     const excluded = dependents(p.items, id);
-    return v.every(
-      (key) => !excluded.has(key) && p.items.some((i) => i.id === key),
+    return (
+      Array.isArray(v) &&
+      v.every(
+        (key) =>
+          typeof key === "number" &&
+          !excluded.has(key) &&
+          p.items.some((i) => i.id === key),
+      )
     );
   }
-  if (k === "lane") return p.lanes.includes(v);
-  if (k === "module") return !v || p.modules.includes(v);
-  if (k === "labels") return v.every((l) => p.labels.includes(l));
+  if (k === "lane") return typeof v === "string" && p.lanes.includes(v);
+  if (k === "module")
+    return typeof v === "string" && (!v || p.modules.includes(v));
+  if (k === "labels")
+    return (
+      Array.isArray(v) &&
+      v.every((l) => typeof l === "string" && p.labels.includes(l))
+    );
   return !["created", "completed"].includes(k);
 }
-export function History({ p, draft, restore }) {
-  const value = (key, data) =>
+export function History({
+  p,
+  draft,
+  restore,
+}: {
+  p: Board;
+  draft: Task;
+  restore: (task: Task) => void;
+}) {
+  const value = (key: string, data: ChangeValue) =>
     key !== "values"
       ? display(data)
-      : Object.entries(data)
+      : Object.entries(data ?? {})
           .map(
             ([id, v]) =>
               (p.options?.fields.find((f) => f.id === id)?.name ||
@@ -128,7 +122,7 @@ export function History({ p, draft, restore }) {
               v,
           )
           .join(", ") || "None";
-  const [events, set] = useState(null);
+  const [events, set] = useState<EventRow[] | false | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load this item's change log from SQLite.
   useEffect(() => {
     const controller = new AbortController();
@@ -180,7 +174,7 @@ export function History({ p, draft, restore }) {
     </div>
   );
 }
-export function Dependencies({ p, draft, edit }) {
+export function Dependencies({ p, draft, edit }: Editor<Task> & { p: Board }) {
   const links = draft.blockedBy || [];
   const excluded = dependents(p.items, draft.id);
   return (

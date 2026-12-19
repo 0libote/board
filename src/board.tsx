@@ -1,14 +1,18 @@
+import type { Task, Board as Project } from "./generated";
+import type { DisplayProps, Save, Update, View } from "./ui";
+type GroupValue = string | null;
+import { useVirtualizer } from "@tanstack/react-virtual";
 import React, { useState } from "react";
 import { Plus, Ellipsis, ChevronDown, ChevronRight } from "lucide-react";
 import { Card, Status, IconButton, priorities, Select } from "./items";
 import { doneLane, progressLane, noun, cardTypes } from "./model";
 
-export function useView(p) {
+export function useView(p: Project) {
   const key = p.key;
-  const [views, setViews] = useState(() =>
+  const [views, setViews] = useState<Record<string, Partial<View>>>(() =>
     JSON.parse(localStorage.getItem("board.views") || "{}"),
   );
-  const view = {
+  const view: View = {
     group: "None",
     collapsed: [],
     fields: [],
@@ -18,11 +22,11 @@ export function useView(p) {
     ...views[key],
   };
   view.filter = { ...view.filter };
-  if (!cardTypes(p).includes(view.filter.type)) delete view.filter.type;
-  if (!p.lanes.includes(view.filter.lane)) delete view.filter.lane;
-  for (const group of ["modules", "labels"])
-    if (!p[group].includes(view.filter[group])) delete view.filter[group];
-  function change(patch, destination = key) {
+  if (!cardTypes(p).includes(view.filter.type ?? "")) delete view.filter.type;
+  if (!p.lanes.includes(view.filter.lane ?? "")) delete view.filter.lane;
+  for (const group of ["modules", "labels"] as const)
+    if (!p[group].includes(view.filter[group] ?? "")) delete view.filter[group];
+  function change(patch: Partial<View>, destination = key) {
     const next = {
       ...views,
       [destination]: { ...views[destination], ...patch },
@@ -30,9 +34,9 @@ export function useView(p) {
     localStorage.setItem("board.views", JSON.stringify(next));
     setViews(next);
   }
-  return [view, change];
+  return [view, change] as const;
 }
-export function Display({ view, change }) {
+export function Display({ view, change }: DisplayProps) {
   return (
     <>
       <Select
@@ -81,6 +85,58 @@ export function Display({ view, change }) {
     </>
   );
 }
+function VirtualCards({
+  items,
+  children,
+}: {
+  items: Task[];
+  children: (item: Task) => React.ReactNode;
+}) {
+  const container = React.useRef<HTMLDivElement>(null);
+  const virtual = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => container.current?.parentElement ?? null,
+    estimateSize: () => 96,
+    getItemKey: (index) => items[index].id,
+    overscan: 6,
+  });
+  return (
+    <div
+      ref={container}
+      style={{ height: virtual.getTotalSize(), position: "relative" }}
+    >
+      {virtual.getVirtualItems().map((row) => (
+        <div
+          key={row.key}
+          data-index={row.index}
+          ref={virtual.measureElement}
+          style={{
+            position: "absolute",
+            top: 0,
+            width: "100%",
+            display: "flow-root",
+            transform: "translateY(" + row.start + "px)",
+          }}
+        >
+          {children(items[row.index])}
+        </div>
+      ))}
+    </div>
+  );
+}
+function Cards({
+  items,
+  children,
+}: {
+  items: Task[];
+  children: (item: Task) => React.ReactNode;
+}) {
+  return items.length > 80 ? (
+    <VirtualCards items={items}>{children}</VirtualCards>
+  ) : (
+    items.map(children)
+  );
+}
 export function Board({
   p,
   shown,
@@ -93,10 +149,24 @@ export function Board({
   save,
   laneOptions,
   context,
+}: DisplayProps & {
+  p: Project;
+  shown: Task[];
+  archive: boolean;
+  open: (item: Task) => void;
+  make: (lane: string) => Task;
+  update: Update;
+  save: Save;
+  laneOptions: (lane: string) => void;
+  context: (item: Task) => void;
 }) {
-  const [dragging, drag] = useState(null);
-  const [target, aim] = useState(null);
-  const [quick, start] = useState(null);
+  const [dragging, drag] = useState<{ item: Task; g: GroupValue } | null>(null);
+  const [target, aim] = useState<{
+    lane: string;
+    g: GroupValue;
+    id: number;
+  } | null>(null);
+  const [quick, start] = useState<string | null>(null);
   const { group, list, collapsed } = view;
   const groups =
     group === "Priority"
@@ -106,7 +176,7 @@ export function Board({
         : group === "Module"
           ? [...p.modules, ""]
           : [null];
-  const belongs = (i, g) =>
+  const belongs = (i: Task, g: GroupValue) =>
     g === null ||
     (group === "Priority"
       ? i.priority === g
@@ -115,7 +185,7 @@ export function Board({
           ? i.labels.includes(g)
           : !i.labels.length
         : i.module === g);
-  function assign(i, g, from) {
+  function assign(i: Task, g: GroupValue, from?: GroupValue) {
     if (g === null) return i;
     if (group === "Priority") return { ...i, priority: g };
     if (group === "Module") return { ...i, module: g };
@@ -124,20 +194,21 @@ export function Board({
       labels: g ? [...new Set([...i.labels.filter((l) => l !== from), g])] : [],
     };
   }
-  function drop(lane, g, before) {
+  function drop(lane: string, g: GroupValue, before: number) {
     drag(null);
     aim(null);
     if (!dragging || dragging.item.id === before) return;
     const items = p.items.filter((i) => i.id !== dragging.item.id);
+    const item = assign({ ...dragging.item, lane }, g, dragging.g);
     items.splice(
       before ? items.findIndex((i) => i.id === before) : items.length,
       0,
-      assign({ ...dragging.item, lane }, g, dragging.g),
+      item,
     );
     change({ sort: "Manual" });
-    save({ ...p, items });
+    save({ ...p, items }, { item, before: before || 0 });
   }
-  function row(g) {
+  function row(g: GroupValue) {
     return (
       <div className={list ? "board list" : "board"}>
         {p.lanes.map((lane, index) => {
@@ -159,6 +230,11 @@ export function Board({
           return (
             <article
               key={lane}
+              style={
+                items.length > 80 && (list || group !== "None")
+                  ? { maxHeight: "70vh" }
+                  : undefined
+              }
               className={(active ? "over " : "") + (closed ? "collapsed" : "")}
               onDragOver={(e) => {
                 if (dragging) {
@@ -166,13 +242,23 @@ export function Board({
                   aim({
                     lane,
                     g,
-                    id: Number(e.target.closest(".card")?.dataset.id),
+                    id: Number(
+                      (e.target as Element).closest<HTMLElement>(".card")
+                        ?.dataset.id,
+                    ),
                   });
                 }
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                drop(lane, g, Number(e.target.closest(".card")?.dataset.id));
+                drop(
+                  lane,
+                  g,
+                  Number(
+                    (e.target as Element).closest<HTMLElement>(".card")?.dataset
+                      .id,
+                  ),
+                );
               }}
             >
               <div className="lane">
@@ -237,30 +323,34 @@ export function Board({
               </div>
               {!closed && (
                 <>
-                  {items.map((item) => (
-                    <Card
-                      key={item.id}
-                      item={item}
-                      project={p}
-                      open={() => open(item)}
-                      drag={(id) => drag(id ? { item, g } : null)}
-                      highlight={
-                        active &&
-                        target.id === item.id &&
-                        dragging.item.id !== item.id
-                      }
-                      view={view}
-                      context={() => context(item)}
-                      update={update}
-                    />
-                  ))}
+                  <Cards items={items}>
+                    {(item) => (
+                      <Card
+                        key={item.id}
+                        item={item}
+                        project={p}
+                        open={() => open(item)}
+                        drag={(id) => drag(id ? { item, g } : null)}
+                        highlight={
+                          active &&
+                          target.id === item.id &&
+                          dragging.item.id !== item.id
+                        }
+                        view={view}
+                        context={() => context(item)}
+                        update={update}
+                      />
+                    )}
+                  </Cards>
                   {!archive &&
                     (quick === key ? (
                       <form
                         className="quick"
                         onSubmit={async (e) => {
                           e.preventDefault();
-                          const title = e.target.elements.title.value.trim();
+                          const title = String(
+                            new FormData(e.currentTarget).get("title"),
+                          ).trim();
                           if (
                             title &&
                             (await update({ ...assign(make(lane), g), title }))

@@ -1,3 +1,5 @@
+import type { Task, Board, Theme } from "./generated";
+import type { Editor, Save, Navigate, Group } from "./ui";
 import React, { useState } from "react";
 import { Plus, Pencil, Trash2, ChevronRight, Box, Check } from "lucide-react";
 import {
@@ -10,7 +12,7 @@ import {
 } from "./model";
 import { Select, IconButton, colors } from "./items";
 
-export const themes = {
+export const themes: Record<string, string[]> = {
   Lilac: ["#dfd6ff", "#c7d6fc", "#fadadd"],
   Ocean: ["#bbe9ff", "#c6d2ff", "#9ce9e3"],
   Citrus: ["#ffecad", "#ffbf98", "#ddf5a3"],
@@ -18,7 +20,7 @@ export const themes = {
   Forest: ["#bbefd8", "#a5d7c5", "#e1eaa7"],
   Slate: ["#c9d3e4", "#adb3d8", "#ebd8db"],
 };
-export const defaultTheme = {
+export const defaultTheme: Theme = {
   mode: "System",
   gradient: "Slate",
   accent: "#3567de",
@@ -41,12 +43,13 @@ export function themeProps(theme = defaultTheme) {
       "--c": c,
       "--accent": theme.accent,
       "--tint": theme.tint + "%",
-    },
+    } as React.CSSProperties,
   };
 }
-export function Appearance({ draft, edit }) {
+export function Appearance({ draft, edit }: Editor<Board>) {
   const theme = draft.theme || defaultTheme;
-  const set = (k, v) => edit({ ...draft, theme: { ...theme, [k]: v } });
+  const set = <K extends keyof Theme>(k: K, v: Theme[K]) =>
+    edit({ ...draft, theme: { ...theme, [k]: v } });
   return (
     <>
       <div className="grid">
@@ -112,7 +115,7 @@ export function Appearance({ draft, edit }) {
         />
       </label>
       <div className="choices">
-        {["glass", "grain"].map((k) => (
+        {(["glass", "grain"] as const).map((k) => (
           <label className="tick" key={k}>
             <input
               type="checkbox"
@@ -132,7 +135,7 @@ export function Appearance({ draft, edit }) {
     </>
   );
 }
-function Progress({ p, items }) {
+function Progress({ p, items }: { p: Board; items: Task[] }) {
   const done = items.filter((i) => complete(p, i)).length;
   return (
     <>
@@ -143,8 +146,26 @@ function Progress({ p, items }) {
     </>
   );
 }
-export function Dashboard({ p, page, navigate, open, save, show, edit }) {
-  const [editing, setEditing] = useState(null);
+export function Dashboard({
+  p,
+  page,
+  navigate,
+  open,
+  save,
+  addGroup,
+}: {
+  p: Board;
+  page: string;
+  navigate: Navigate;
+  open: (item: Task) => void;
+  save: Save;
+  addGroup: (group: Group) => void;
+}) {
+  const [editing, setEditing] = useState<{
+    name: string;
+    old: string;
+    color: string;
+  } | null>(null);
   const items = activeItems(p);
   if (page === "Overview")
     return (
@@ -192,7 +213,8 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
           <section key={title}>
             <h3>{title}</h3>
             <button onClick={() => navigate(title)}>
-              Manage {p[title.toLowerCase()].length} {title.toLowerCase()}
+              Manage {p[title === "Labels" ? "labels" : "modules"].length}{" "}
+              {title.toLowerCase()}
               <ChevronRight />
             </button>
           </section>
@@ -202,7 +224,7 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
         </button>
       </div>
     );
-  const group = page.toLowerCase();
+  const group = page === "Labels" ? "labels" : "modules";
   const labels = group === "labels";
   return (
     <div className="dashboard">
@@ -210,8 +232,7 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
       <button
         className="primary"
         onClick={() => {
-          edit({});
-          show(group);
+          addGroup(group);
         }}
       >
         <Plus />
@@ -304,15 +325,30 @@ export function Dashboard({ p, page, navigate, open, save, show, edit }) {
     </div>
   );
 }
-export function Palette({ p, navigate, open, commands }) {
+export function Palette({
+  p,
+  navigate,
+  open,
+  commands,
+}: {
+  p: Board;
+  navigate: Navigate;
+  open: (item: Task) => void;
+  commands: Record<string, () => void>;
+}) {
   const [q, set] = useState("");
   const [index, select] = useState(0);
-  const entries = Object.entries(commands).map(([title, run]) => ({
+  const entries: {
+    title: string;
+    kind: string;
+    extra?: string;
+    run: () => void;
+  }[] = Object.entries(commands).map(([title, run]) => ({
     title,
     run,
     kind: "Command",
   }));
-  for (const group of ["modules", "labels"])
+  for (const group of ["modules", "labels"] as const)
     for (const v of p[group])
       entries.push({
         title: v,

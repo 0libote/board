@@ -1,3 +1,16 @@
+import type { Task, Board as Project, Workspace } from "./generated";
+import type { Group, Filters, InputField } from "./ui";
+type Dialog =
+  | Group
+  | "item"
+  | "settings"
+  | "filter"
+  | "sort"
+  | "options"
+  | "help"
+  | "palette"
+  | "context";
+type Anchor = React.CSSProperties & { "--menu-right": string };
 import { SettingsPanel } from "./settings";
 import { Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
@@ -14,7 +27,7 @@ import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
-import { Account, post } from "./account.jsx";
+import { Account, post } from "./account";
 import {
   LogOut,
   PanelLeft,
@@ -35,39 +48,39 @@ import {
   Check,
 } from "lucide-react";
 
-import {
-  IconButton,
-  Select,
-  ItemEditor,
-  priorities,
-  colors,
-} from "./items.jsx";
+import { IconButton, Select, ItemEditor, priorities, colors } from "./items";
 import "./features.css";
 import "./workspace.css";
-const endpoint = "/api/workspace";
+import { endpoint, persist, type Mutation } from "./api";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
-function App({ initial, username }) {
+function App({ initial, username }: { initial: Workspace; username: string }) {
   const [data, setData] = useState(initial);
   const [p] = data.projects;
   const [view, change] = useView(p);
   const { list, filter, sort } = view;
-  const setList = (list) => change({ list }),
-    setFilter = (filter) => change({ filter }),
-    setSort = (sort) => change({ sort });
+  const setList = (list: boolean) => change({ list }),
+    setFilter = (filter: Filters) => change({ filter }),
+    setSort = (sort: string) => change({ sort });
   const [page, setPage] = useState("Work items");
   const [sidebar, setSidebar] = useState(innerWidth > 760);
   const [query, search] = useState("");
-  const [folded, fold] = useState([]);
-  const [anchor, setAnchor] = useState(null);
-  const [dialog, setDialog] = useState(null);
-  function show(value, location = null) {
+  const [folded, fold] = useState<string[]>([]);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  function show(value: Dialog | null, location: Anchor | null = null) {
     setAnchor(location);
     setError("");
     setDialog(value);
   }
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [draft, edit] = useState({});
+  const [draft, edit] = useState<Task>(() => make());
+  const [settingsDraft, editSettings] = useState(p);
+  const [groupName, setGroupName] = useState("");
+  function addGroup(group: Group) {
+    setGroupName("");
+    show(group);
+  }
   const [auto, setAuto] = useState(false);
   const saved = p.items.find((i) => i.id === draft.id);
   const dirty =
@@ -90,7 +103,7 @@ function App({ initial, username }) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Let the browser warn before unloading a pending write.
   useEffect(() => {
     if (!dirty && !busy) return;
-    const warn = (e) => {
+    const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
@@ -99,12 +112,13 @@ function App({ initial, username }) {
   }, [dirty, busy]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Browser shortcuts need a window listener when focus is outside the board.
   useEffect(() => {
-    function keydown(e) {
+    function keydown(e: KeyboardEvent) {
       if (
         dialog ||
         busy ||
         error ||
-        e.target.closest?.("input,textarea,select,[contenteditable]")
+        (e.target instanceof Element &&
+          e.target.closest("input,textarea,select,[contenteditable]"))
       )
         return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -126,31 +140,29 @@ function App({ initial, username }) {
   const filtered = Object.values(filter).some(Boolean);
   const boardPage = page === "Work items" || page === "Archive";
   const title = page === "Work items" ? plural(p) : page;
-  function menu(e, name) {
+  function menu(e: React.MouseEvent, name: Dialog) {
     const rect = e.currentTarget.getBoundingClientRect();
     show(name, {
       top: rect.bottom + 6,
       "--menu-right": Math.max(10, innerWidth - rect.right) + "px",
     });
   }
-  function navigate(next, filters = emptyFilter) {
+  function navigate(next: string, filters: Filters = emptyFilter) {
     setPage(next);
     setFilter(filters);
     search("");
     show(null);
     if (innerWidth <= 760) setSidebar(false);
   }
-  async function save(board, stay = false) {
+  async function save(board: Project, mutation?: Mutation, stay = false) {
     if (busy) return;
     const projects = [board];
     setAuto(stay);
     setBusy(true);
+    const pending = { projects, revision: data.revision + 1 };
+    setData(pending);
     try {
-      const response = await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, projects }),
-      });
+      const response = await persist(data, pending, mutation);
       if (response.status === 401)
         throw Error(
           "Your session expired. Copy any unsaved text, then reload to sign in.",
@@ -163,23 +175,24 @@ function App({ initial, username }) {
               ? "Workspace size limit reached."
               : "Could not save changes. Check the fields and try again.",
         );
-      setData({ projects, revision: data.revision + 1 });
+
       if (stay) return true;
       show(null);
       if (dialog === "item" && !existing) navigate("Work items");
       return true;
     } catch (e) {
-      setError(e.message);
+      setData(data);
+      setError(e instanceof Error ? e.message : "Save failed");
       return false;
     } finally {
       setBusy(false);
     }
   }
-  function open(item) {
+  function open(item: Task) {
     edit(item);
     show("item");
   }
-  function add(lane) {
+  function add(lane?: string) {
     open(make(lane));
   }
   function make(lane = filter.lane || p.options?.start || p.lanes[0]) {
@@ -196,7 +209,7 @@ function App({ initial, username }) {
       archived: false,
     };
   }
-  function update(item, stay = false) {
+  function update(item: Task, stay = false) {
     return save(
       {
         ...p,
@@ -206,9 +219,11 @@ function App({ initial, username }) {
             ? [item, ...p.items]
             : p.items.map((i) => (i.id === item.id ? item : i)),
       },
+      { item },
       stay,
     );
   }
+  const normalizedQuery = query.trim().toLowerCase();
   const shown = p.items.filter(
     (i) =>
       i.archived === (page === "Archive") &&
@@ -217,19 +232,20 @@ function App({ initial, username }) {
           !v ||
           (k === "labels"
             ? i.labels.includes(v)
-            : i[k === "modules" ? "module" : k] === v),
+            : i[k === "modules" ? "module" : (k as keyof Task)] === v),
       ) &&
-      [
-        p.key + "-" + i.id,
-        i.title,
-        i.notes,
-        i.module,
-        ...i.labels,
-        ...customValues(i),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      (!normalizedQuery ||
+        [
+          p.key + "-" + i.id,
+          i.title,
+          i.notes,
+          i.module,
+          ...i.labels,
+          ...customValues(i),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(normalizedQuery)),
   );
   if (sort === "Priority")
     shown.sort(
@@ -241,12 +257,12 @@ function App({ initial, username }) {
     shown.sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
   if (sort === "Newest") shown.sort((a, b) => b.id - a.id);
   const existing = draft.id !== p.next;
-  function field(name) {
+  const field: InputField = (name) => {
     return {
       value: draft[name] || "",
       onChange: (e) => edit({ ...draft, [name]: e.target.value }),
     };
-  }
+  };
   const reset = () => {
     search("");
     setFilter(emptyFilter);
@@ -258,10 +274,13 @@ function App({ initial, username }) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
     show(null);
   }
-  const [section, setSection] = useState({});
-  const settings = (tab = "General", lane = null) => {
+  const [section, setSection] = useState<{ tab: string; lane: string | null }>({
+    tab: "General",
+    lane: null,
+  });
+  const settings = (tab = "General", lane: string | null = null) => {
     setSection({ tab, lane });
-    edit(p);
+    editSettings(p);
     show("settings");
   };
   const commands = {
@@ -279,7 +298,7 @@ function App({ initial, username }) {
   return (
     <div
       className="shell"
-      {...themeProps(dialog === "settings" ? draft.theme : p.theme)}
+      {...themeProps(dialog === "settings" ? settingsDraft.theme : p.theme)}
       inert={busy && !auto}
     >
       {sidebar && (
@@ -331,7 +350,7 @@ function App({ initial, username }) {
                   ))}
               </section>
             )}
-            {["modules", "labels"]
+            {(["modules", "labels"] as const)
               .filter((group) =>
                 enabled(p, group === "modules" ? "Module" : "Labels"),
               )
@@ -362,8 +381,7 @@ function App({ initial, username }) {
                       icon={Plus}
                       label={"Add " + group.slice(0, -1)}
                       onClick={() => {
-                        edit({});
-                        show(group);
+                        addGroup(group);
                       }}
                     />
                   </div>
@@ -506,8 +524,7 @@ function App({ initial, username }) {
             navigate={navigate}
             open={open}
             save={save}
-            show={show}
-            edit={edit}
+            addGroup={addGroup}
           />
         ) : (
           <>
@@ -607,6 +624,7 @@ function App({ initial, username }) {
           >
             <header>
               {{
+                error: "Save failed",
                 item: existing ? p.key + "-" + draft.id : "New " + noun(p),
                 palette: "Search",
                 help: "Keyboard shortcuts",
@@ -617,7 +635,7 @@ function App({ initial, username }) {
                 filter: "Filter " + plural(p).toLowerCase(),
                 sort: "Sort by",
                 options: "Board options",
-              }[dialog] || "Save failed"}
+              }[dialog ?? "error"] || "Save failed"}
               <em />
               <IconButton icon={X} label="Close" onClick={close} />
             </header>
@@ -630,8 +648,8 @@ function App({ initial, username }) {
             {dialog === "settings" && (
               <SettingsPanel
                 p={p}
-                draft={draft}
-                edit={edit}
+                draft={settingsDraft}
+                edit={editSettings}
                 save={save}
                 close={close}
                 view={view}
@@ -759,7 +777,7 @@ function App({ initial, username }) {
                       label={k === "lane" ? "Status" : k}
                       options={values}
                       empty="All"
-                      value={filter[k] || ""}
+                      value={filter[k as keyof Filters] || ""}
                       onChange={(v) => setFilter({ ...filter, [k]: v })}
                     />
                   ))}
@@ -772,11 +790,11 @@ function App({ initial, username }) {
                 </div>
               </>
             )}
-            {["modules", "labels"].includes(dialog) && (
+            {(dialog === "modules" || dialog === "labels") && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  const name = draft.name.trim();
+                  const name = groupName.trim();
                   if (!name) return setError("Enter a name.");
                   const group = dialog;
                   if (p[group].includes(name))
@@ -786,7 +804,13 @@ function App({ initial, username }) {
               >
                 <label>
                   Name
-                  <input required autoFocus maxLength={48} {...field("name")} />
+                  <input
+                    required
+                    autoFocus
+                    maxLength={48}
+                    value={groupName}
+                    onChange={(e) => setGroupName(e.target.value)}
+                  />
                 </label>
                 <button className="primary">Save</button>
               </form>
@@ -797,8 +821,8 @@ function App({ initial, username }) {
     </div>
   );
 }
-const root = createRoot(document.querySelector("#root"));
-async function load(url) {
+const root = createRoot(document.querySelector("#root")!);
+async function load(url: string) {
   const response = await fetch(url);
   if (!response.ok) throw Error();
   return response.json();

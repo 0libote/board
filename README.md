@@ -1,6 +1,6 @@
 # Board
 
-A self-hosted, single-user project board inspired by [OpenBoard](https://github.com/igorsyrbu/openboard). This is an independent web implementation. It uses its own SQLite database and JSON format.
+A self-hosted, single-user project board inspired by [OpenBoard](https://github.com/igorsyrbu/openboard). This is an independent web implementation. The Rust executable serves the React UI and API and stores data in SQLite. It runs without a JavaScript runtime or a separate database service.
 
 ## Start with Docker Compose
 
@@ -67,31 +67,85 @@ Press **Ctrl/⌘ K** or **/** for commands and board search, **N** to create an 
 
 ## Data and upgrades
 
-The first single-board startup combines older multi-project databases into the first active non-demo board. Other tasks receive new IDs, with dependencies and history remapped. Tasks from archived projects stay archived. An untouched Product Studio demo is skipped when another active board exists. SQLite retains the original workspace in the `before_single_board` table. Back up the database before upgrading.
+The Compose volume `board-data` holds `/data/board.sqlite` and `/data/backups/`. Rebuild with `docker compose up -d --build`. Normal restarts and `docker compose down` preserve the volume. **Adding `-v` to down deletes the volume.** Use local storage that supports SQLite write-ahead logging (WAL).
 
+### Moving from Node to Rust
 
-The named volume `board-data` holds `/data/board.sqlite`. Run `docker compose up -d --build` after updating the source. Normal restarts and `docker compose down` retain data. **Adding `-v` to down deletes the volume.**
+Stop the old service and save an independent copy before upgrading. For the old Node image, run these commands from the existing Compose project.
 
-Use the board menu to download a JSON export. For a restorable backup, stop the service and copy the database.
+```sh
+umask 077
+docker compose stop board
+docker compose cp board:/data/board.sqlite ./board-node.sqlite
+docker compose up -d --build
+```
+
+The first Rust startup saves `backups/pre-rust.sqlite` before migrating the old workspace in a transaction. The new schema stores board settings separately from ordered task rows. History, existing sessions and the owner account carry over. A successful password login upgrades the old scrypt hash to Argon2id.
+
+Older multi-project installations merge into the first active non-demo board. The migration remaps task IDs, dependencies and history, preserves archived work and skips an untouched Product Studio demo when another active board exists.
+
+**Rolling back to Node requires the original database.** Stop the Rust service, use the Rust restore command below with `board-node.sqlite`, then switch to the previous image before starting Board. Edits made after that snapshot will be absent from the old board.
+
+### Backups and restore
+
+Board takes an online SQLite snapshot at startup on configured installations and every 24 hours afterward. A fresh installation waits one hour before its first snapshot. It keeps the seven latest dated snapshots under `backups/` with at most one per UTC date. Migration and pre-restore copies are separate. Keep a private off-host copy as well. The files include password hashes and session records.
+
+To export a consistent snapshot while Board is running, use a new file name each time. Copying just the live SQLite file can miss committed WAL data.
+
+```sh
+umask 077
+docker compose exec -T board /board --backup > board-backup.sqlite
+```
+
+To replace the current database, stop the server first. The restore command checks SQLite integrity and the schema version, then saves a copy of the existing database before writing. Restore only trusted backups.
 
 ```sh
 docker compose stop board
-docker compose cp board:/data/board.sqlite ./board-backup.sqlite
+docker compose run --rm -T --no-deps board --restore < board-backup.sqlite
 docker compose start board
 ```
 
-To restore, back up the current database first, then run the following from the directory containing the saved file. This overwrites the current workspace.
-
-```sh
-docker compose stop board
-docker compose run --rm -T --no-deps board sh -c 'cat > /data/board.sqlite' < board-backup.sqlite
-docker compose start board
-```
+The standalone binary supports the same `--backup` and `--restore` streams. Use the same `DATA_DIR` as the running service. The JSON download in Board contains current board content only.
 
 ## Local development
 
-Use Node.js 24 and npm. Run `npm ci`, `npm test`, `npm run build`, then `npm start`. Rebuild after client changes. The local server defaults to 127.0.0.1:8080 and stores data in `data/`. Compose reads `.env` automatically, npm start does not.
+Use Bun 1.4.5, stable Rust with Cargo and a C compiler for bundled SQLite. The web build must precede Cargo because the executable embeds the contents of `dist/` and precompresses text assets with Brotli.
+
+```sh
+bun install --frozen-lockfile
+bun run build
+cargo build --locked --release
+./target/release/board
+```
+
+The defaults are `HOST=127.0.0.1`, `PORT=8080` and `DATA_DIR=data`. Rebuild the web app and binary after frontend changes. Run `bun run bindings` after editing Rust API models to regenerate `src/generated.ts`. CI checks for drift.
+
+### Checks
+
+```sh
+bun run format:check
+bun run test
+bun run build
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --locked
+bunx playwright install chromium
+bun run e2e
+```
+
+Playwright uses an isolated temporary database. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to select a local Chromium executable.
+
+### Performance
+
+On Linux, build the release binary and run `bun scripts/benchmark.ts`. For a matched comparison, supply the old checkout's server path with its dependencies installed and set `NODE` to the Node 24 binary.
+
+```sh
+NODE=/path/to/node bun scripts/benchmark.ts /path/to/old/server.js
+```
+
+The benchmark rotates fresh processes across three trials for each workload. It measures startup, a one-second idle sample and 30 paced read/edit pairs at ten pairs per second, using 100 and 1,000 tasks. It reports per-trial results and medians and ranges in JSON Lines. The full-board runs use GET and PUT. The single-task runs use GET and PATCH. Browser rendering, password hashing peaks and external network latency are outside the active workload.
 
 ## Prebuilt image
 
-Pushes to main test and publish a Linux amd64 image to GitHub Container Registry. Set `BOARD_IMAGE=ghcr.io/0libote/board:<full-commit-sha>` in the local environment file. Run `docker compose pull && docker compose up -d --no-build`. Use the previous commit tag to roll back the app, preserving the data volume.
+Pushes to main test and publish a Linux amd64 image to GitHub Container Registry. Set `BOARD_IMAGE=ghcr.io/0libote/board:<full-commit-sha>` in the local environment file. Run `docker compose pull && docker compose up -d --no-build`. Check database compatibility before changing image versions.

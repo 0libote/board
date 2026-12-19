@@ -1,3 +1,6 @@
+import type { Task, Board } from "./generated";
+import type { Editor, InputField, Save, Update, View } from "./ui";
+import type { LucideIcon } from "lucide-react";
 import React, { useState } from "react";
 import { Notes, History, Dependencies } from "./details";
 import {
@@ -29,8 +32,13 @@ import {
   OctagonAlert,
   Minus,
 } from "lucide-react";
-const types = { Task: SquareCheck, Bug, Feature: Diamond, Improvement: Zap };
-const priorities = {
+const types: Record<string, LucideIcon> = {
+  Task: SquareCheck,
+  Bug,
+  Feature: Diamond,
+  Improvement: Zap,
+};
+const priorities: Record<string, LucideIcon> = {
   None: Minus,
   Low: SignalLow,
   Medium: SignalMedium,
@@ -47,14 +55,22 @@ const colors = [
   "#839139",
 ];
 
-const labelColor = (p, label) =>
+const labelColor = (p: Board, label: string) =>
   p.labelColors?.[label] || colors[p.labels.indexOf(label) % colors.length];
-const dateLabel = (date) =>
+const dateLabel = (date: string) =>
   new Date(date + "T12:00").toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
-function IconButton({ icon: Icon, label, onClick }) {
+function IconButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: React.MouseEventHandler<HTMLButtonElement>;
+}) {
   return (
     <button
       type="button"
@@ -67,7 +83,19 @@ function IconButton({ icon: Icon, label, onClick }) {
     </button>
   );
 }
-function Select({ label, value, options, onChange, empty }) {
+function Select({
+  label,
+  value,
+  options,
+  onChange,
+  empty,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+  empty?: string;
+}) {
   return (
     <label>
       {label}
@@ -80,15 +108,33 @@ function Select({ label, value, options, onChange, empty }) {
     </label>
   );
 }
-function Status({ index }) {
+function Status({ index }: { index: number }) {
   const Icon =
     [CircleDashed, CircleDot, CircleFadingPlus, CircleCheck][index] ||
     CircleDashed;
   return <Icon className={"status s" + index} />;
 }
-function Card({ item, project, open, drag, highlight, view, context, update }) {
+function Card({
+  item,
+  project,
+  open,
+  drag,
+  highlight,
+  view,
+  context,
+  update,
+}: {
+  item: Task;
+  project: Board;
+  open: () => void;
+  drag: (id: number | null) => void;
+  highlight?: boolean | null;
+  view: View;
+  context: () => void;
+  update: Update;
+}) {
   const [rename, setRename] = useState(false);
-  const visible = (name) =>
+  const visible = (name: string) =>
     enabled(project, name) && !view.fields.includes(name);
   if (rename)
     return (
@@ -96,7 +142,9 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
         className="quick"
         onSubmit={async (e) => {
           e.preventDefault();
-          const title = e.target.elements.title.value.trim();
+          const title = String(
+            new FormData(e.currentTarget).get("title"),
+          ).trim();
           if (title && (await update({ ...item, title }))) setRename(false);
         }}
       >
@@ -126,7 +174,7 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
       className={"card " + (highlight ? "target" : "")}
       draggable
       onDragStart={(e) => {
-        e.dataTransfer.setData("text/plain", item.id);
+        e.dataTransfer.setData("text/plain", String(item.id));
         drag(item.id);
       }}
       onDragEnd={() => drag(null)}
@@ -196,9 +244,11 @@ function Card({ item, project, open, drag, highlight, view, context, update }) {
           item.labels.map((l) => (
             <span
               className="chip label-chip"
-              style={{
-                "--label": labelColor(project, l),
-              }}
+              style={
+                {
+                  "--label": labelColor(project, l),
+                } as React.CSSProperties
+              }
               key={l}
             >
               <i />
@@ -237,10 +287,25 @@ export function ItemEditor({
   dirty,
   busy,
   close,
+}: Editor<Task> & {
+  p: Board;
+  existing: boolean;
+  field: InputField;
+  setError: (e: string) => void;
+  update: Update;
+  save: Save;
+  dirty: boolean;
+  busy: boolean;
+  close: () => void;
 }) {
   const [history, tab] = useState(false);
 
-  function choice(label, name, options, empty) {
+  function choice(
+    label: string,
+    name: "type" | "lane" | "priority" | "module",
+    options: string[],
+    empty?: string,
+  ) {
     return (
       <Select
         label={label}
@@ -407,7 +472,7 @@ export function ItemEditor({
                   label="Delete item"
                   onClick={() =>
                     confirm("Delete this item permanently?") &&
-                    save(removeItem(p, draft.id))
+                    save(removeItem(p, draft.id), { remove: draft.id })
                   }
                 />
               </>

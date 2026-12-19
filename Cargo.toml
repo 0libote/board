@@ -1,0 +1,33 @@
+[package]
+name = "board"
+version = "2.0.0"
+edition = "2024"
+default-run = "board"
+
+[[bin]]
+name = "board"
+path = "backend/main.rs"
+
+[dependencies]
+anyhow = "1"
+argon2 = "0.5"
+axum = "0.8"
+chrono = "0.4"
+hex = "0.4"
+rand = "0.8"
+rusqlite = {version="0.37",features=["bundled","backup"]}
+scrypt = "0.11"
+serde = {version="1",features=["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+tempfile = "3"
+tokio = { version="1", features=["rt-multi-thread","net","macros","time","signal"] }
+ts-rs = "11"
+include_dir = "0.7"
+[build-dependencies]
+brotli = "8"
+
+[profile.release]
+strip = true
+lto = "thin"
