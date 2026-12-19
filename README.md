@@ -51,7 +51,7 @@ Open **Board settings** from the sidebar or the board menu. Choose **Save change
 - **General** sets the board name, singular and plural card names, starting column, priority and Markdown notes template. Try Everyday, Reading, Content or Hiring as a starting point. When cards already exist, review the destination for each occupied column, including archived cards. A layout changes the current board and retains existing card data.
 - **Columns** controls names, colours, order and the columns used for progress tracking. Limits show a warning when the active count is over the limit. You can still move cards freely. Move all cards out before deleting a column.
 - **Card fields** lets you hide built-in fields, change types and add text, number, date or checkbox fields. Select **On card** to show values on the board. Clear all values before removing a field or changing its type.
-- **Appearance** previews themes, accent colours, icons and card styles.
+- **Appearance** previews six palettes in light or dark mode. Pick a starting palette, then choose **Custom** to edit the gradient, sidebar and accent. **Save changes** stores one custom palette per board. Switching to a preset or resetting appearance keeps your custom colours available.
 - **My view** controls grouping, layout, completed-column visibility and card details for this browser. Other settings apply across devices.
 
 ### Finding and organising work

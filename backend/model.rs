@@ -30,6 +30,9 @@ pub struct Theme {
     pub mode: String,
     pub accent: String,
     pub gradient: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub custom: Option<[String; 4]>,
     pub icon: String,
     pub glass: bool,
     pub density: String,
@@ -180,10 +183,18 @@ impl Theme {
     fn valid(&self) -> bool {
         matches!(self.mode.as_str(), "Light" | "Dark" | "System")
             && color(&self.accent)
-            && matches!(
-                self.gradient.as_str(),
-                "Lilac" | "Ocean" | "Citrus" | "Rose" | "Forest" | "Slate"
-            )
+            && self
+                .custom
+                .as_ref()
+                .is_none_or(|colors| colors.iter().all(|c| color(c)))
+            && match self.gradient.as_str() {
+                "Lilac" | "Ocean" | "Citrus" | "Rose" | "Forest" | "Slate" => true,
+                "Custom" => self
+                    .custom
+                    .as_ref()
+                    .is_some_and(|colors| colors[3] == self.accent),
+                _ => false,
+            }
             && self.icon.encode_utf16().count() <= 20
             && matches!(self.density.as_str(), "Comfortable" | "Compact")
             && (0.0..=100.0).contains(&self.tint)

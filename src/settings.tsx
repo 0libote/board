@@ -29,7 +29,7 @@ import {
   CheckSquare,
   Check,
 } from "lucide-react";
-import { Appearance, defaultTheme } from "./pages";
+import { Appearance, defaultTheme, themes } from "./pages";
 import { Display } from "./board";
 import { Select, priorities } from "./items";
 import {
@@ -190,7 +190,13 @@ export function SettingsPanel({
       lanes,
       doneLane: lanes.at(-1),
       progressLane: lanes[1],
-      theme: { ...defaultTheme, ...draft.theme, gradient, icon },
+      theme: {
+        ...defaultTheme,
+        ...draft.theme,
+        gradient,
+        accent: themes[gradient][3],
+        icon,
+      },
       options: {
         ...options,
         singular,
