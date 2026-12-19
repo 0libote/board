@@ -190,6 +190,8 @@ impl Theme {
     }
 }
 impl Board {
+    pub const MAX_SAFE_ID: i64 = 9_007_199_254_740_991;
+
     pub fn done_lane(&self) -> &str {
         self.done_lane.as_deref().unwrap_or_else(|| {
             if self.lanes.iter().any(|n| n == "Done") {
@@ -255,7 +257,7 @@ impl Board {
                 .key
                 .bytes()
                 .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-            || !(1..=9007199254740991).contains(&self.next)
+            || !(1..=Self::MAX_SAFE_ID).contains(&self.next)
             || self.lanes.is_empty()
             || !names(&self.lanes, 200)
             || !names(&self.labels, 200)

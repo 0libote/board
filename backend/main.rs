@@ -5,7 +5,7 @@ mod store;
 use axum::{
     Json, Router,
     extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State},
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -168,7 +168,10 @@ async fn history(
 }
 
 async fn headers(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    if req.uri().path().starts_with("/api/")
+    let path = req.uri().path();
+    let session_check = path == "/api/session" && req.method() == Method::GET;
+    if path.starts_with("/api/")
+        && !session_check
         && req
             .headers()
             .get("sec-fetch-site")

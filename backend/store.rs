@@ -244,7 +244,7 @@ pub fn write_task(
         };
         Some(prior)
     } else {
-        if board.next != id || id >= 9007199254740991 {
+        if board.next != id || id >= Board::MAX_SAFE_ID {
             return Ok(422);
         }
         board.next += 1;
