@@ -1,15 +1,16 @@
-name: Board image
+name: Board CI
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  image:
-    permissions:
-      contents: read
-      packages: write
+  web:
+    name: Frontend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,15 +20,77 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run format:check
+      - run: bun run test
+      - name: Type-check and build
+        run: bun run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  rust:
+    name: Rust and API types
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked
+      - name: Verify generated TypeScript
+        run: target/debug/board --types | diff - src/generated.ts
+      - run: strip -o board target/debug/board
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-server
+          path: board
+          if-no-files-found: error
+          retention-days: 1
+
+  browser:
+    name: Chromium end-to-end
+    needs: rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-server
+          path: target/debug
+      - run: chmod +x target/debug/board
       - run: bun install --frozen-lockfile
-      - run: bun run test && bun run build
-      - run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked && cargo build --locked
-      - run: target/debug/board --types | diff - src/generated.ts
-      - run: bunx playwright install --with-deps chromium && bun run e2e
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run e2e
+
+  image:
+    name: Docker image and recovery
+    needs: browser
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build and smoke test
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
@@ -41,8 +104,28 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/workspace)" = 401
           curl -fsS -c cookies -H "Content-Type: application/json" -d "{\"username\":\"test\",\"password\":\"$test_password\"}" http://127.0.0.1:8080/api/setup
           curl -fsS -b cookies http://127.0.0.1:8080/api/workspace | jq -e '.projects | length == 1 and .[0].items == []'
+      - name: Restore a card and its history into a fresh volume
+        run: |
+          api=http://127.0.0.1:8080/api
+          curl -fsS -b cookies --json '{
+            "revision": 0,
+            "item": {
+              "id": 1, "title": "Recovery check", "lane": "Backlog",
+              "type": "Task", "priority": "Medium", "archived": false,
+              "labels": [], "module": "", "due": "", "notes": ""
+            }
+          }' "$api/tasks"
           docker exec board /board --backup > "$RUNNER_TEMP/board.sqlite"
-          test "$(head -c 15 "$RUNNER_TEMP/board.sqlite")" = "SQLite format 3"
+          docker rm -f board
+          docker volume create board-restore
+          docker run --rm -i -v board-restore:/data "$IMAGE" --restore < "$RUNNER_TEMP/board.sqlite"
+          docker run -d --name restored -v board-restore:/data -p 127.0.0.1:8080:8080 "$IMAGE"
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
+          curl -fsS -b cookies "$api/tasks/1" | jq -e '.title == "Recovery check"'
+          curl -fsS -b cookies "$api/history/TASK/1" | jq -e '.[0].changes == [["created", null, "Recovery check"]]'
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs board || docker logs restored || true
       - name: Publish image
         if: github.event_name != 'pull_request'
         env:

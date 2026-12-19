@@ -7,7 +7,8 @@
     "build": "tsc && vite build",
     "start": "cargo run --release",
     "e2e": "playwright test",
-    "bindings": "cargo run --quiet -- --types > src/generated.ts"
+    "bindings": "cargo run --quiet -- --types > src/generated.ts",
+    "format:check": "prettier --check 'src/**/*.{ts,tsx,css}' '!src/generated.ts' 'tests/*.ts' 'scripts/*.ts' '*.config.ts' package.json tsconfig.json"
   },
   "type": "module",
   "dependencies": {

@@ -123,6 +123,7 @@ The defaults are `HOST=127.0.0.1`, `PORT=8080` and `DATA_DIR=data`. Rebuild the 
 ### Checks
 
 ```sh
+bun run format:check
 bun run test
 bun run build
 cargo fmt --check

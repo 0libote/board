@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { Board, Options, Task } from "../src/generated";
+import { board, task } from "./fixtures";
+import type { Options } from "../src/generated";
 import {
   applyColumns,
   blocked,
@@ -12,38 +13,6 @@ import {
   layoutMapping,
   removeItem,
 } from "../src/model";
-
-function task(id: number, lane: string, due = ""): Task {
-  return {
-    id,
-    title: `Card ${id}`,
-    lane,
-    type: "Task",
-    priority: "Medium",
-    labels: ["Design"],
-    module: "Website",
-    notes: "",
-    archived: false,
-    due,
-  };
-}
-
-function board(): Board {
-  return {
-    key: "TEST",
-    name: "Test",
-    labels: ["Design"],
-    modules: ["Website"],
-    next: 5,
-    lanes: ["Backlog", "In progress", "In review", "Done"],
-    items: [
-      task(1, "Backlog"),
-      task(2, "In progress"),
-      task(3, "In review"),
-      task(4, "Done"),
-    ],
-  };
-}
 
 test("dependencies detect cycles and missing cards, and resolve on completion or deletion", () => {
   const p = board();
