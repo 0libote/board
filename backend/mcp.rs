@@ -18,9 +18,22 @@ mod tools;
 #[derive(Deserialize, Serialize, Default)]
 #[serde(default, deny_unknown_fields)]
 struct Permissions {
+    #[serde(default = "legacy_read")]
+    read: bool,
     create: bool,
     edit: bool,
     delete: bool,
+}
+
+// Existing grants predate the read checkbox and always included read access.
+fn legacy_read() -> bool {
+    true
+}
+
+impl Permissions {
+    fn valid(&self) -> bool {
+        self.read || (self.create && !self.edit && !self.delete)
+    }
 }
 
 fn secret() -> String {
@@ -71,7 +84,8 @@ async fn list(
             let (id, name, p, oauth) = row?;
             grants.push(json!({"id":id,"name":name,"permissions":serde_json::from_str::<Permissions>(&p)?,"oauth":oauth}));
         }
-        Ok(Json(json!({"origin":origin,"grants":grants})).into_response())
+        let lan = std::env::var("BOARD_LAN_URL").unwrap_or_default();
+        Ok(Json(json!({"origin":origin,"lan":lan.trim_end_matches('/'),"grants":grants})).into_response())
     })
     .await
 }
@@ -83,7 +97,7 @@ struct NewKey {
 async fn create(State(db): State<Db>, h: HeaderMap, Json(input): Json<NewKey>) -> ResultResponse {
     authorized(db, h, move |db| {
         let name = input.name.trim();
-        if name.is_empty() || name.chars().count() > 64 {
+        if !input.permissions.valid() || name.is_empty() || name.chars().count() > 64 {
             return Ok(StatusCode::BAD_REQUEST.into_response());
         }
         let key = secret();

@@ -2,7 +2,14 @@ import React, { useEffect, useState } from "react";
 import { post } from "./account";
 import { Copy } from "lucide-react";
 
-const actions = ["create", "edit", "delete"] as const;
+const actions = ["read", "create", "edit", "delete"] as const;
+const labels = {
+  read: "Read all cards",
+  create: "Create cards",
+  edit: "Edit and archive",
+  delete: "Delete permanently",
+};
+const defaults = { read: true };
 type Permissions = Partial<Record<(typeof actions)[number], boolean>>;
 type Grant = {
   id: number;
@@ -10,7 +17,7 @@ type Grant = {
   oauth: boolean;
   permissions: Permissions;
 };
-type Connections = { origin: string; grants: Grant[] };
+type Connections = { origin: string; lan: string; grants: Grant[] };
 
 function Access({
   permissions,
@@ -21,27 +28,35 @@ function Access({
 }) {
   return (
     <div className="mcp-access">
-      <small>
-        Includes read access to all cards, notes and archived cards.
-      </small>
+      <strong>Permissions</strong>
       <div className="choices">
         {actions.map((action) => (
           <label className="tick" key={action}>
             <input
               type="checkbox"
               checked={!!permissions[action]}
+              disabled={
+                !permissions.read && (action === "edit" || action === "delete")
+              }
               onChange={(e) =>
-                change({ ...permissions, [action]: e.target.checked })
+                change(
+                  action === "read" && !e.target.checked
+                    ? { read: false, create: permissions.create }
+                    : { ...permissions, [action]: e.target.checked },
+                )
               }
             />
-            {action === "delete"
-              ? "Delete permanently"
-              : action === "create"
-                ? "Create cards"
-                : "Edit and archive"}
+            {labels[action]}
           </label>
         ))}
       </div>
+      <small>
+        {permissions.read
+          ? "Includes notes and archived cards."
+          : permissions.create
+            ? "This client can submit cards without seeing your board."
+            : "Choose Read or Create. Editing and deleting require read access."}
+      </small>
     </div>
   );
 }
@@ -49,7 +64,7 @@ function Access({
 function CopyValue({ label, value }: { label: string; value: string }) {
   const [message, set] = useState("");
   return (
-    <div className="mcp-row">
+    <div className="mcp-row mcp-copy">
       <label>
         {label}
         <input readOnly value={value} onFocus={(e) => e.target.select()} />
@@ -81,8 +96,10 @@ async function connections(signal?: AbortSignal): Promise<Connections> {
 
 export function Integrations() {
   const [data, set] = useState<Connections>();
-  const [permissions, change] = useState<Permissions>({});
-  const [name, rename] = useState("");
+  const [permissions, change] = useState<Permissions>(defaults);
+  const [name, rename] = useState("My assistant");
+  const [oauth, chooseOAuth] = useState(false);
+  const [local, chooseLocal] = useState(false);
   const [key, reveal] = useState("");
   const [busy, working] = useState(false);
   const [error, warn] = useState("");
@@ -109,8 +126,8 @@ export function Integrations() {
       if (!res.ok) throw Error();
       if (!grant) {
         reveal((await res.json()).key);
-        rename("");
-        change({});
+        rename("My assistant");
+        change(defaults);
       } else reveal("");
       set(await connections());
     } catch {
@@ -126,61 +143,116 @@ export function Integrations() {
       {error && <span role="alert">{error}</span>}
       {data && (
         <>
-          <h3>Connect an MCP client</h3>
-          <CopyValue
-            label="Server URL"
-            value={(data.origin || location.origin) + "/mcp"}
-          />
-          <small>
-            {data.origin
-              ? "In ChatGPT, add this URL as an MCP app, choose OAuth and approve permissions in Board."
-              : "For ChatGPT OAuth, set BOARD_PUBLIC_URL to your public HTTPS address and restart Board."}
-          </small>
-          <h3>API key</h3>
-          <small>
-            For other clients, use Streamable HTTP with an Authorization header
-            containing Bearer followed by a space and the key. Changes here take
-            effect immediately.
-          </small>
-          {key ? (
-            <>
-              <CopyValue
-                key={key}
-                label="Copy your key now. It won’t be shown again."
-                value={key}
-              />
-              <button type="button" onClick={() => reveal("")}>
-                Hide key
-              </button>
-            </>
+          <div className="choices" aria-label="Connection method" role="group">
+            <button
+              type="button"
+              className={!oauth ? "active" : ""}
+              aria-pressed={!oauth}
+              onClick={() => chooseOAuth(false)}
+            >
+              API key
+            </button>
+            <button
+              type="button"
+              className={oauth ? "active" : ""}
+              aria-pressed={oauth}
+              onClick={() => chooseOAuth(true)}
+            >
+              ChatGPT (OAuth)
+            </button>
+          </div>
+          {oauth ? (
+            data.origin ? (
+              <>
+                <CopyValue
+                  key="oauth"
+                  label="Server URL"
+                  value={data.origin + "/mcp"}
+                />
+                <small>
+                  In ChatGPT, add an MCP app with this URL. Choose OAuth, leave
+                  client credentials blank and sign in to Board to choose
+                  permissions.
+                </small>
+              </>
+            ) : (
+              <small>
+                Set BOARD_PUBLIC_URL to your public HTTPS address and restart
+                Board to enable OAuth.
+              </small>
+            )
           ) : (
             <>
-              <label>
-                Connection name
-                <input
-                  placeholder="My assistant"
-                  maxLength={64}
-                  value={name}
-                  onChange={(e) => rename(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.preventDefault();
-                  }}
-                />
-              </label>
-              <Access permissions={permissions} change={change} />
-              <div>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy || !name.trim()}
-                  onClick={() => update()}
-                >
-                  Create API key
-                </button>
-              </div>
+              {data.origin && (data.lan || location.origin) !== data.origin && (
+                <label>
+                  Network
+                  <select
+                    value={local ? "lan" : "public"}
+                    onChange={(e) => chooseLocal(e.target.value === "lan")}
+                  >
+                    <option value="public">Public HTTPS</option>
+                    <option value="lan">Local network</option>
+                  </select>
+                </label>
+              )}
+              <CopyValue
+                key={String(local)}
+                label="Server URL"
+                value={
+                  ((local ? data.lan : data.origin) || location.origin) + "/mcp"
+                }
+              />
+              <small>
+                Use Streamable HTTP with{" "}
+                <code>Authorization: Bearer &lt;key&gt;</code>.
+                {local ? " Use HTTP only on a trusted network." : ""}
+              </small>
+              {key ? (
+                <>
+                  <CopyValue
+                    key={key}
+                    label="Copy your key now. It won’t be shown again."
+                    value={key}
+                  />
+                  <button type="button" onClick={() => reveal("")}>
+                    Hide key
+                  </button>
+                </>
+              ) : (
+                <>
+                  <label>
+                    Connection name
+                    <input
+                      placeholder="Enter a connection name"
+                      maxLength={64}
+                      value={name}
+                      onChange={(e) => rename(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.preventDefault();
+                      }}
+                    />
+                  </label>
+                  <Access permissions={permissions} change={change} />
+                  <div>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={
+                        busy ||
+                        !name.trim() ||
+                        (!permissions.read && !permissions.create)
+                      }
+                      onClick={() => update()}
+                    >
+                      Create API key
+                    </button>
+                  </div>
+                </>
+              )}
             </>
           )}
           <h3>Connections</h3>
+          <small>Keys and revocations take effect immediately.</small>
           {!data.grants.length && <small>No connections yet.</small>}
           {data.grants.map((g) => (
             <div className="mcp-row" key={g.id}>
@@ -188,7 +260,7 @@ export function Integrations() {
                 <strong>{g.name}</strong>
                 <br />
                 <small>
-                  {g.oauth ? "OAuth" : "API key"} · Read
+                  {g.oauth ? "OAuth" : "API key"}
                   {actions
                     .filter((a) => g.permissions[a])
                     .map((a) => " · " + a)}
@@ -206,7 +278,7 @@ export function Integrations() {
 }
 
 export function Consent({ username }: { username: string }) {
-  const [permissions, change] = useState<Permissions>({});
+  const [permissions, change] = useState<Permissions>(defaults);
   const [busy, set] = useState(false);
   const [error, warn] = useState(false);
   async function decide(allow: boolean) {
@@ -244,7 +316,7 @@ export function Consent({ username }: { username: string }) {
           </button>
           <button
             className="primary"
-            disabled={busy}
+            disabled={busy || (!permissions.read && !permissions.create)}
             onClick={() => decide(true)}
           >
             Allow access

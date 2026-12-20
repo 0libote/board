@@ -48,6 +48,37 @@ async fn session(State(db): State<Db>, headers: HeaderMap) -> ResultResponse {
     run(move || Ok(Json(auth::status(&db.lock().unwrap(), &token(&headers))?).into_response()))
         .await
 }
+fn login_address(
+    peer: std::net::IpAddr,
+    headers: &HeaderMap,
+    proxy: Option<std::net::IpAddr>,
+) -> std::net::IpAddr {
+    if Some(peer) == proxy {
+        return headers
+            .get("cf-connecting-ip")
+            .and_then(|h| h.to_str().ok())
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(peer);
+    }
+    peer
+}
+
+#[test]
+fn only_configured_tunnel_can_forward_login_address() {
+    let mut headers = HeaderMap::new();
+    headers.insert("cf-connecting-ip", "203.0.113.42".parse().unwrap());
+    let peer = "192.168.1.2".parse().unwrap();
+    assert_eq!(login_address(peer, &headers, None), peer);
+    assert_eq!(
+        login_address(peer, &headers, Some("192.168.1.3".parse().unwrap())),
+        peer
+    );
+    assert_eq!(
+        login_address(peer, &headers, Some(peer)).to_string(),
+        "203.0.113.42"
+    );
+}
+
 async fn account(
     State(db): State<Db>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -59,12 +90,19 @@ async fn account(
         let secure = headers
             .get("x-forwarded-proto")
             .is_some_and(|v| v == "https");
+        let client = login_address(
+            addr.ip(),
+            &headers,
+            env::var("BOARD_CLOUDFLARED_IP")
+                .ok()
+                .and_then(|s| s.parse().ok()),
+        );
         let (code, new_token) = match action.as_str() {
             "logout" => {
                 auth::logout(&db.lock().unwrap(), &token(&headers))?;
                 (204, Some(String::new()))
             }
-            "login" | "setup" => auth::authenticate(&db, &action, body, addr.ip())?,
+            "login" | "setup" => auth::authenticate(&db, &action, body, client)?,
             _ => return Ok(StatusCode::NOT_FOUND.into_response()),
         };
         let mut response = status(code).into_response();

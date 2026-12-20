@@ -17,22 +17,24 @@ fn catalog(p: &Permissions) -> Vec<Value> {
  "annotations":{"readOnlyHint":read,"destructiveHint":destructive,"openWorldHint":false}}))
     };
     let id = json!({"type":"integer"});
-    add(
-        "list_cards",
-        "Get board columns, revision and up to 50 card summaries, including archived cards. Search titles and notes with query.",
-        json!({"offset":{"type":"integer","minimum":0},"query":{"type":"string"}}),
-        vec![],
-        true,
-        false,
-    );
-    add(
-        "get_card",
-        "Read one card with notes and the current revision.",
-        json!({"id":id}),
-        vec!["id"],
-        true,
-        false,
-    );
+    if p.read {
+        add(
+            "list_cards",
+            "Get board columns, revision and up to 50 card summaries, including archived cards. Search titles and notes with query.",
+            json!({"offset":{"type":"integer","minimum":0},"query":{"type":"string"}}),
+            vec![],
+            true,
+            false,
+        );
+        add(
+            "get_card",
+            "Read one card with notes and the current revision.",
+            json!({"id":id}),
+            vec!["id"],
+            true,
+            false,
+        );
+    }
     let mut fields = json!({
         "revision": id,
         "title": {"type":"string"},
@@ -41,6 +43,22 @@ fn catalog(p: &Permissions) -> Vec<Value> {
         "priority": {"type":"string","enum":["None","Low","Medium","High","Urgent"]},
         "due": {"type":"string","description":"YYYY-MM-DD or empty to clear"}
     });
+    if !p.read {
+        if p.create {
+            let properties = fields.as_object_mut().unwrap();
+            properties.remove("revision");
+            properties.remove("lane");
+            add(
+                "create_card",
+                "Submit a new card to the default column.",
+                fields,
+                vec!["title"],
+                false,
+                false,
+            );
+        }
+        return tools;
+    }
     if p.create {
         add(
             "create_card",
@@ -163,7 +181,8 @@ fn call(db: &mut Connection, name: &str, mut args: Value) -> Result<Value> {
     if name == "get_card" {
         return Ok(json!({"revision":revision,"card":existing}));
     }
-    if args["revision"] != revision {
+    let submit_only = name == "create_card" && args.get("revision").is_none();
+    if !submit_only && args["revision"] != revision {
         return Ok(json!({"error":"Board changed. Read again before retrying."}));
     }
     let status = if name == "delete_card" {
@@ -191,9 +210,30 @@ fn call(db: &mut Connection, name: &str, mut args: Value) -> Result<Value> {
             None,
         )?
     };
-    Ok(if status == 204 {
+    Ok(if status == 204 && submit_only {
+        json!({"created":true})
+    } else if status == 204 {
         json!({"id":id,"revision":revision+1})
     } else {
         json!({"error":"Card change rejected. Check column, date, size and revision.","status":status})
     })
+}
+
+#[test]
+fn submit_only_grants_cannot_read_existing_cards() -> Result<()> {
+    let legacy: Permissions = serde_json::from_value(json!({"create":false}))?;
+    assert!(legacy.read);
+    let submit: Permissions = serde_json::from_value(json!({"read":false,"create":true}))?;
+    let tools = catalog(&submit);
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "create_card");
+    assert_eq!(tools[0]["inputSchema"]["required"], json!(["title"]));
+    let dir = tempfile::tempdir()?;
+    let mut db = store::open(&dir.path().join("test.sqlite"))?;
+    assert_eq!(
+        call(&mut db, "create_card", json!({"title":"Submission"}))?,
+        json!({"created":true})
+    );
+    assert_eq!(store::read(&db)?.projects[0].items.len(), 1);
+    Ok(())
 }

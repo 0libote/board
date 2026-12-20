@@ -227,14 +227,11 @@
   overflow-wrap: anywhere;
 }
 .mcp-access {
+  padding-block: 8px;
   display: grid;
   gap: 12px;
 }
-.mcp-access .choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
+
 .account .mcp-access .tick {
   display: flex;
   align-items: center;
@@ -242,4 +239,15 @@
 }
 .account .mcp-access input {
   width: auto;
+}
+.mcp-copy {
+  align-items: flex-end;
+}
+.mcp-copy button {
+  min-height: 39px;
+}
+.mcp-access .choices {
+  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }

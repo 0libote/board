@@ -78,7 +78,8 @@ async fn approve(
     Query(q): Query<Authorization>,
     Json(decision): Json<Decision>,
 ) -> ResultResponse {
-    if h.get(header::ORIGIN).is_none_or(|v| v != origin.as_str())
+    if (decision.allow && !decision.permissions.valid())
+        || h.get(header::ORIGIN).is_none_or(|v| v != origin.as_str())
         || client(&q.redirect_uri).as_ref() != Some(&q.client_id)
         || q.response_type != "code"
         || q.code_challenge_method != "S256"

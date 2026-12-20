@@ -194,6 +194,21 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
   await test.step("scope and revoke an MCP key", async () => {
     await button("Board settings").click();
     await button("MCP").click();
+    await expect(page.getByLabel("Connection name")).toHaveValue(
+      "My assistant",
+    );
+    await page.getByLabel("Network").selectOption("lan");
+    await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(
+      "http://127.0.0.1:31892/mcp",
+    );
+    await button("ChatGPT (OAuth)").click();
+    await expect(page.getByRole("textbox", { name: "Server URL" })).toHaveValue(
+      "https://board.test/mcp",
+    );
+    await button("API key").click();
+    await page.getByLabel("Read all cards").uncheck();
+    await expect(button("Create API key")).toBeDisabled();
+    await page.getByLabel("Read all cards").check();
     await page.getByLabel("Connection name").fill("Reader");
     await button("Create API key").click();
     const key = await page
@@ -249,7 +264,7 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
         .digest("base64url"),
     });
     await page.goto("/oauth/authorize?" + query);
-    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
     for (const label of [
       "Create cards",
       "Edit and archive",

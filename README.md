@@ -46,9 +46,9 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 
 ### Connect an assistant with MCP
 
-Open **Board settings → MCP** and copy the server URL. Each connection can read the whole board, including notes and archived cards. Leave all boxes unchecked for read-only access. You can independently allow creating cards, editing and archiving them, and permanently deleting them with their history. Choose **Revoke** to disconnect a client immediately. To change permissions, revoke and reconnect.
+Open **Board settings → MCP** and copy the server URL. The default is read-only, including notes and archived cards. For a submission inbox, clear **Read all cards** and check **Create cards**. This allows creating cards in the default column without seeing the board. Editing and deleting require read access. You can independently allow creating cards, editing and archiving them, and permanently deleting them with their history. Choose **Revoke** to disconnect a client immediately. To change permissions, revoke and reconnect.
 
-**API key** — Name the client, choose permissions and select **Create API key**. Copy the key before leaving the tab. Choose Streamable HTTP in your client, paste the server URL and set the header below. Use HTTPS for remote connections. Keys work until revoked and only authenticate requests to `/mcp`.
+**API key** — Choose the public or local URL. Set `BOARD_LAN_URL` to the trusted LAN origin to offer it even when opening settings remotely. Name the client, choose permissions and select **Create API key**. Copy the key before leaving the tab. Choose Streamable HTTP in your client, paste the server URL and set the header below. Use HTTPS for remote connections. Keys work until revoked and only authenticate requests to `/mcp`.
 
 ```http
 Authorization: Bearer <your-key>
@@ -56,9 +56,11 @@ Authorization: Bearer <your-key>
 
 **ChatGPT OAuth** — Complete owner setup first. Put Board behind a public HTTPS reverse proxy as described above. Set `BOARD_PUBLIC_URL=https://board.example.com` in Compose’s `.env` file, using your own origin without a path. Run `docker compose up -d --build`. For a standalone server, set the same environment variable and restart Board.
 
+If using Cloudflare Tunnel, set `BOARD_CLOUDFLARED_IP` only to the trusted tunnel peer address seen by Board. Board then uses CF-Connecting-IP from that peer to limit login attempts per visitor. Interactive proxy login pages on discovery, registration, token exchange or MCP endpoints prevent ChatGPT from connecting.
+
 Add the copied URL (for example, `https://board.example.com/mcp`) in ChatGPT’s MCP app setup. Choose OAuth and leave client credentials blank for automatic registration. Sign in to Board, review the permissions and choose **Allow access**. OAuth accepts ChatGPT callbacks only. Access tokens last one hour and the connection expires after 30 days without a refresh.
 
-Try asking the assistant to list unfinished cards. Board exposes `list_cards` and `get_card` plus the permitted subset of `create_card`, `edit_card` and `delete_card`. Reload Board to see changes. Database backups include grants, so restoring an older backup can restore access revoked since that backup.
+Try asking the assistant to list unfinished cards. Read access exposes `list_cards` and `get_card` plus the permitted subset of `create_card`, `edit_card` and `delete_card`. Reload Board to see changes. Database backups include grants, so restoring an older backup can restore access revoked since that backup.
 
 ### Customising your board
 
