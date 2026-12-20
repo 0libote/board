@@ -129,7 +129,6 @@ export const defaultTags = ["Task", "Bug", "Feature", "Improvement"];
 export const noun = (p: Board) => p.options?.singular || "card";
 export const plural = (p: Board) => p.options?.plural || "Cards";
 export const enabled = (p: Board, k: string) => !p.options?.hidden.includes(k);
-export const customValues = (i: Task) => Object.values(i.values || {});
 export function initialColumns(p: Board): Column[] {
   return p.lanes.map((name, id) => ({
     id,
@@ -215,5 +214,4 @@ export const boardOptions = (p: Board): Options =>
     hidden: [],
     template: "",
     priority: "Medium",
-    fields: [],
   };

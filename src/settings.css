@@ -126,23 +126,17 @@
   grid-column: 1/-1;
   font-weight: 400;
 }
-.column-edit,
-.custom-edit {
+.column-edit {
   display: grid;
   grid-template-columns: 36px minmax(70px, 1fr) 78px repeat(3, 30px);
   align-items: center;
   gap: 6px;
 }
-.custom-edit {
-  grid-template-columns: minmax(70px, 1fr) 120px auto 30px;
-}
-.custom-edit button,
 .column-edit button {
   padding: 6px;
   color: var(--muted);
 }
-.custom-edit select,
-.custom-edit input,
+
 .column-edit input {
   min-width: 0;
 }
@@ -198,11 +192,6 @@
   .column-edit {
     grid-template-columns: 30px minmax(64px, 1fr) 60px repeat(3, 25px);
   }
-  .custom-edit {
-    grid-template-columns: minmax(60px, 1fr) 100px auto 25px;
-    gap: 4px;
-  }
-  .custom-edit button,
   .column-edit button {
     padding: 4px;
   }

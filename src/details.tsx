@@ -1,7 +1,6 @@
 import type { Board, Task } from "./generated";
 import type { InputField, Editor } from "./ui";
-type ChangeValue =
-  string | boolean | string[] | number[] | Record<string, string> | null;
+type ChangeValue = string | boolean | string[] | number[] | null;
 type EventRow = { at: string; changes: [string, ChangeValue, ChangeValue][] };
 import React, { useState, useEffect } from "react";
 const Preview = React.lazy(() => import("./preview"));
@@ -83,10 +82,6 @@ function valid(p: Board, k: string, v: ChangeValue, id: number) {
       v.every((tag) => typeof tag === "string") &&
       validTags(p, v)
     );
-  if (k === "values")
-    return Object.keys(v ?? {}).every((id) =>
-      p.options?.fields.some((f) => f.id === id),
-    );
   if (k === "blockedBy") {
     const excluded = dependents(p.items, id);
     return (
@@ -112,8 +107,6 @@ function fieldName(key: string) {
       return "Blocked by";
     case "due":
       return "Due date";
-    case "values":
-      return "Custom fields";
     default:
       return key[0].toUpperCase() + key.slice(1);
   }
@@ -130,18 +123,6 @@ export function History({
   draft: Task;
   restore: (task: Task) => void;
 }) {
-  const value = (key: string, data: ChangeValue) =>
-    key !== "values"
-      ? display(data)
-      : Object.entries(data ?? {})
-          .map(
-            ([id, v]) =>
-              (p.options?.fields.find((f) => f.id === id)?.name ||
-                "Removed field") +
-              " · " +
-              v,
-          )
-          .join(", ") || "None";
   const [field, setField] = useState("");
   const [order, setOrder] = useState("newest");
   const [events, set] = useState<EventRow[] | false | null>(null);
@@ -222,19 +203,19 @@ export function History({
                       {k === "notes" ? (
                         <details>
                           <summary>
-                            Notes <span>{value(k, to)}</span>
+                            Notes <span>{display(to)}</span>
                           </summary>
                           Before
-                          <p>{value(k, from)}</p>
+                          <p>{display(from)}</p>
                           After
-                          <p>{value(k, to)}</p>
+                          <p>{display(to)}</p>
                         </details>
                       ) : (
                         <>
                           <b>{fieldName(k)}</b>
                           <p>
-                            {from !== null && value(k, from) + " → "}
-                            {value(k, to)}
+                            {from !== null && display(from) + " → "}
+                            {display(to)}
                           </p>
                         </>
                       )}

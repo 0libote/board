@@ -19,7 +19,7 @@ pub fn open(path: &Path) -> Result<Connection> {
     let mut db = Connection::open(path)?;
     let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
     ensure!(
-        (0..=3).contains(&version),
+        (0..=5).contains(&version),
         "Unsupported Board database version {version}"
     );
     if version == 0 && db.table_exists(None, "workspace")? {
@@ -31,16 +31,20 @@ pub fn open(path: &Path) -> Result<Connection> {
     if version == 2 {
         snapshots::snapshot(&db, path, "pre-merged-tags.sqlite")?;
     }
+    if matches!(version, 3 | 4) {
+        snapshots::snapshot(&db, path, "pre-field-removal.sqlite")?;
+    }
     db.pragma_update(None, "journal_mode", "WAL")?;
     db.pragma_update(None, "foreign_keys", true)?;
-    if version < 3 {
+    if version < 5 {
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
         match tx.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
             0 => migrate::initialize(&tx)?,
-            1 | 2 => migrate::tags(&tx)?,
+            1..=4 => migrate::tags(&tx)?,
             _ => {}
         }
-        tx.pragma_update(None, "user_version", 3)?;
+        migrate::remove_field_history(&tx)?;
+        tx.pragma_update(None, "user_version", 5)?;
         tx.commit()?;
     }
     Ok(db)
@@ -121,7 +125,6 @@ fn record(
             "notes",
             "lane",
             "tags",
-            "values",
             "priority",
             "module",
             "due",
@@ -131,7 +134,6 @@ fn record(
         ] {
             if a[field] != b[field] {
                 let default = match field {
-                    "values" => json!({}),
                     "blockedBy" => json!([]),
                     _ => json!(false),
                 };

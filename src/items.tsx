@@ -243,15 +243,6 @@ export function CardContent({
             {item.module}
           </span>
         )}
-        {project.options?.fields.map(
-          (f) =>
-            f.show &&
-            item.values?.[f.id] && (
-              <span className="chip" key={f.id}>
-                {f.name} {f.kind === "Checkbox" ? "✓" : item.values[f.id]}
-              </span>
-            ),
-        )}
       </span>
     </>
   );
@@ -384,32 +375,6 @@ export function ItemEditor({
                 {p.modules.length > 0 &&
                   enabled(p, "Module") &&
                   choice("Module", "module", p.modules, "No module")}
-                {p.options?.fields.map((f) => {
-                  const value = draft.values?.[f.id] || "";
-                  const checkbox = f.kind === "Checkbox";
-                  return (
-                    <label key={f.id} className={checkbox ? "tick" : ""}>
-                      {f.name}
-                      <input
-                        placeholder={checkbox ? undefined : "Add value"}
-                        type={f.kind.toLowerCase()}
-                        maxLength={500}
-                        step={f.kind === "Number" ? "any" : undefined}
-                        {...(checkbox ? { checked: !!value } : { value })}
-                        onChange={(e) => {
-                          const next = checkbox
-                            ? e.target.checked
-                              ? "yes"
-                              : ""
-                            : e.target.value;
-                          const values = { ...draft.values, [f.id]: next };
-                          if (!next) delete values[f.id];
-                          edit({ ...draft, values });
-                        }}
-                      />
-                    </label>
-                  );
-                })}
                 {enabled(p, "Due date") && (
                   <div className="due-field">
                     <label htmlFor={dueId}>Due date</label>

@@ -357,3 +357,59 @@ fn merge_existing_tags_and_labels() -> Result<()> {
     assert_eq!(colors["Design"], "#abcdef");
     Ok(())
 }
+
+#[test]
+fn upgrades_remove_fields_and_keep_tags_and_unrelated_history() -> Result<()> {
+    for version in [3, 4] {
+        let dir = tempdir()?;
+        let path = dir.path().join("board.sqlite");
+        let db = open(&path)?;
+        let mut board = demo();
+        board.items.truncate(1);
+        board.items[0].archived = true;
+        let id = board.items[0].id;
+        let tags = board.items[0].tags.clone();
+        write_board(&db, board, 7, None, 0)?;
+        db.pragma_update(None, "user_version", version)?;
+        db.execute_batch(r#"UPDATE board SET metadata=json_set(metadata,'$.options',json('{"start":"Backlog","singular":"card","plural":"cards","priority":"Medium","hidden":[],"template":"","limits":{},"colors":{},"fields":[{"id":"fa","name":"Feature","kind":"Text","show":true}]}'));
+            UPDATE tasks SET data=json_set(data,'$.values',json('{"fa":"Acme"}'));"#)?;
+        db.execute(
+            "INSERT INTO history VALUES('PRO',?,6,'2026-02-13',?),('PRO',?,7,'2026-02-14',?)",
+            params![
+                id,
+                json!([["values",{},{"fa":"First"}]]).to_string(),
+                id,
+                json!([["values",{"fa":"First"},{"fa":"Acme"}],["archived",false,true]])
+                    .to_string()
+            ],
+        )?;
+        drop(db);
+        let db = open(&path)?;
+        let state = read(&db)?;
+        let item = &state.projects[0].items[0];
+        assert!(item.archived);
+        assert_eq!(item.tags, tags);
+        let data: String =
+            db.query_row("SELECT metadata || data FROM board,tasks", [], |r| r.get(0))?;
+        assert!(!data.contains("\"fields\"") && !data.contains("\"values\""));
+        assert_eq!(
+            history(&db, "PRO", id)?,
+            json!([{"at":"2026-02-14","changes":[["archived",false,true]]}])
+        );
+        let backup = dir.path().join("backups/pre-field-removal.sqlite");
+        let prior = Connection::open(&backup)?;
+        assert_eq!(
+            prior.query_row(
+                "SELECT json_extract(data,'$.values.fa') FROM tasks",
+                [],
+                |r| r.get::<_, String>(0)
+            )?,
+            "Acme"
+        );
+        drop(prior);
+        let restored = dir.path().join("restored.sqlite");
+        restore(&restored, std::fs::File::open(backup)?)?;
+        assert_eq!(state, read(&open(&restored)?)?);
+    }
+    Ok(())
+}

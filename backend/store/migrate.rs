@@ -340,3 +340,16 @@ pub(super) fn tags(db: &Connection) -> Result<()> {
     let bytes = serde_json::to_vec(&[&board])?.len();
     write_board(db, board, revision, None, bytes)
 }
+
+pub(super) fn remove_field_history(db: &Connection) -> Result<()> {
+    db.execute_batch(
+        "UPDATE history SET changes = (
+             SELECT json_group_array(json(value)) FROM json_each(history.changes)
+             WHERE json_extract(value, '$[0]') <> 'values'
+         ) WHERE EXISTS (
+             SELECT 1 FROM json_each(history.changes) WHERE json_extract(value, '$[0]') = 'values'
+         );
+         DELETE FROM history WHERE changes = '[]';",
+    )?;
+    Ok(())
+}

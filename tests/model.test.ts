@@ -77,7 +77,6 @@ const settings: Options = {
 
   template: "## Notes",
   hidden: ["Priority"],
-  fields: [{ id: "fa", name: "Author", kind: "Text", show: true }],
   colors: {},
   limits: {},
   start: "Backlog",
@@ -93,7 +92,6 @@ test("restore allows empty or combined tags but rejects missing and duplicate ta
 test("column edits preserve card identity, archive state, defaults and limits", () => {
   const p = board();
   p.items[0].archived = true;
-  p.items[0].values = { fa: "Jane Austen" };
   p.items[0].tags = ["Book"];
   const cols = initialColumns(p);
   cols[0].name = "Queue";
@@ -108,7 +106,6 @@ test("column edits preserve card identity, archive state, defaults and limits", 
   expect(saved.options).toMatchObject({
     start: "Queue",
     limits: { Queue: 2 },
-    fields: settings.fields,
   });
   expect(saved.doneLane).toBe("Done");
   expect(saved.progressLane).toBe("In progress");

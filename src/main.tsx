@@ -16,14 +16,7 @@ type Anchor = React.CSSProperties & { "--menu-right": string };
 import { SettingsPanel } from "./settings";
 import { Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
-import {
-  doneLane,
-  noun,
-  plural,
-  tagColor,
-  customValues,
-  enabled,
-} from "./model";
+import { doneLane, noun, plural, tagColor, enabled } from "./model";
 import { Pin, ChevronUp } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -270,15 +263,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
             : i[k === "modules" ? "module" : (k as keyof Task)] === v),
       ) &&
       (!normalizedQuery ||
-        [
-          p.key + "-" + i.id,
-          i.title,
-          i.notes,
-          i.module,
-
-          ...i.tags,
-          ...customValues(i),
-        ]
+        [p.key + "-" + i.id, i.title, i.notes, i.module, ...i.tags]
           .join(" ")
           .toLowerCase()
           .includes(normalizedQuery)),

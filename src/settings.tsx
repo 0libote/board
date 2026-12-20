@@ -1,7 +1,7 @@
 import { Confirmation } from "./confirmation";
 import { Integrations } from "./mcp";
 import { Plug } from "lucide-react";
-import type { Board, Options, Field } from "./generated";
+import type { Board, Options } from "./generated";
 import type { Column } from "./model";
 import type { Editor, Save, DisplayProps } from "./ui";
 import type { LucideIcon } from "lucide-react";
@@ -116,12 +116,6 @@ function CardPreview({
     notes: "",
 
     module: draft.modules[0] || "Website",
-    values: Object.fromEntries(
-      (draft.options?.fields ?? []).map((f) => [
-        f.id,
-        f.kind === "Date" ? day() : f.kind === "Number" ? "3" : "Example",
-      ]),
-    ),
   };
   return (
     <section className="preview-panel" aria-label="Card preview">
@@ -165,14 +159,6 @@ function rolesFor(p: Board) {
     progress: p.lanes.indexOf(progressLane(p)),
     done: p.lanes.indexOf(doneLane(p)),
   };
-}
-function newId() {
-  return (
-    "f" +
-    Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) =>
-      n.toString(36),
-    ).join("-")
-  );
 }
 function Role({
   label,
@@ -311,11 +297,6 @@ export function SettingsPanel({
       progress: [done, c.id].includes(roles.progress) ? -1 : roles.progress,
     });
   }
-  function field(j: number, values: Partial<Field>) {
-    patch({
-      fields: options.fields.map((f, i) => (i === j ? { ...f, ...values } : f)),
-    });
-  }
   function fail(section: string, message: string) {
     go(section);
     warn(message);
@@ -349,12 +330,6 @@ export function SettingsPanel({
         "Columns",
         "Choose separate columns for completed and in progress.",
       );
-    const fields = options.fields.map((f) => ({ ...f, name: f.name.trim() }));
-    if (
-      fields.some((f) => !f.name) ||
-      new Set(fields.map((f) => f.name.toLowerCase())).size !== fields.length
-    )
-      return fail("Card fields", "Give each custom field a unique name.");
     if (
       tags.some((t) => !t || t.length > 200) ||
       new Set(tags).size !== tags.length ||
@@ -382,8 +357,6 @@ export function SettingsPanel({
         })),
         options: {
           ...options,
-          fields,
-
           singular: options.singular.trim(),
           plural: options.plural.trim(),
         },
@@ -652,7 +625,7 @@ export function SettingsPanel({
           )}
           {tab === "Card fields" && (
             <>
-              <h3>Built-in fields</h3>
+              <h3>Visible fields</h3>
               <small>Hidden fields keep their existing values.</small>
               <div className="choices">
                 {builtinFields.map((name) => (
@@ -750,70 +723,6 @@ export function SettingsPanel({
                   </button>
                 </div>
               </div>
-              <h3>Custom fields</h3>
-              {options.fields.map((f, j) => {
-                const used = p.items.some(
-                  (i) => i.values?.[f.id] !== undefined,
-                );
-                return (
-                  <div className="custom-edit" key={f.id}>
-                    <input
-                      aria-label="Field name"
-                      placeholder="Field name"
-                      value={f.name}
-                      maxLength={40}
-                      onChange={(e) => field(j, { name: e.target.value })}
-                    />
-                    <select
-                      aria-label="Field type"
-                      value={f.kind}
-                      disabled={used}
-                      onChange={(e) => field(j, { kind: e.target.value })}
-                    >
-                      {["Text", "Number", "Date", "Checkbox"].map((k) => (
-                        <option key={k}>{k}</option>
-                      ))}
-                    </select>
-                    <label className="tick">
-                      <input
-                        type="checkbox"
-                        checked={f.show}
-                        onChange={(e) => field(j, { show: e.target.checked })}
-                      />
-                      On card
-                    </label>
-                    <button
-                      disabled={used}
-                      type="button"
-                      title={
-                        used
-                          ? "Clear values on all cards before removing"
-                          : "Remove field"
-                      }
-                      onClick={() =>
-                        patch({ fields: options.fields.filter((x) => x !== f) })
-                      }
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                );
-              })}
-              <button
-                type="button"
-                disabled={options.fields.length >= 30}
-                onClick={() =>
-                  patch({
-                    fields: [
-                      ...options.fields,
-                      { id: newId(), name: "", kind: "Text", show: true },
-                    ],
-                  })
-                }
-              >
-                <Plus />
-                Add field
-              </button>
             </>
           )}
           {tab === "Appearance" && <Appearance draft={draft} edit={edit} />}

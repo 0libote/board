@@ -8,7 +8,6 @@ import {
   activeItems,
   dashboard,
   changeGroup,
-  customValues,
   plural,
   tagColor,
 } from "./model";
@@ -495,7 +494,7 @@ export function Palette({
     entries.push({
       title: i.title,
       kind: p.key + "-" + i.id,
-      extra: [i.notes, i.module, ...i.tags, ...customValues(i)].join(" "),
+      extra: [i.notes, i.module, ...i.tags].join(" "),
       run: () => open(i),
     });
   const words = q.toLowerCase().trim().split(/\s+/);

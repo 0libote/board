@@ -388,11 +388,10 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Card fields").click();
     await toggle("Priority").uncheck();
     await expect(preview.locator(".priority")).toHaveCount(0);
-    await button("Add field").click();
-    await page.getByLabel("Field name").fill("Customer");
-    await expect(preview).toContainText("Customer Example");
-    await toggle("On card").uncheck();
-    await expect(preview).not.toContainText("Customer Example");
+    await expect(button("Add field")).toHaveCount(0);
+    await expect(page.getByText("Custom fields", { exact: true })).toHaveCount(
+      0,
+    );
     await button("Next preview").click();
     await expect(preview).toContainText("Changed elsewhere");
     await button("Appearance").click();
@@ -403,7 +402,6 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Cancel").click();
     await expect(card.locator(".card-tag")).toHaveCount(0);
     await expect(card.locator("strong")).toHaveCSS("font-size", "13px");
-    await expect(card).not.toContainText("Customer");
   });
 
   await test.step("follow system colours and respect an explicit light theme", async () => {

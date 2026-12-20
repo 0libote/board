@@ -69,7 +69,7 @@ Open **Board settings** from the sidebar or the board menu. Choose **Save change
 - **General** sets the board name, singular and plural card names, starting column, priority and Markdown notes template. Try Everyday, Reading, Content or Hiring as a starting point. When cards already exist, review the destination for each occupied column, including archived cards. A layout changes the current board and retains existing card data.
 - **Columns** controls names, colours, order and the columns used for progress tracking. Limits show a warning when the active count is over the limit. You can still move cards freely. Move all cards out before deleting a column.
 - **Tags** are optional. Find or create them in the card editor. New cards inherit an active tag filter. Rename, recolor or remove tags in **Board settings → Card fields**. Changes apply to archived cards too.
-- **Card fields** lets you hide built-in fields, manage tags and add text, number, date or checkbox fields. Select **On card** to show values on the board. Clear all values before removing a field or changing its type.
+- **Card fields** controls which standard fields are visible. Hiding a field keeps its data.
 - **Appearance** defaults to Mono, which keeps colour for tags and status. Six colour palettes are also available in light or dark mode. Pick a starting palette, then choose **Custom** to edit the gradient, sidebar and accent with the colour picker or six-digit hex codes. **Save changes** stores one custom palette per board. Switching to a preset or resetting appearance keeps your custom colours available.
 - **My view** controls grouping, layout, completed-column visibility and card details for this browser. Other settings apply across devices.
 
@@ -105,7 +105,7 @@ Older multi-project installations merge into the first active non-demo board. Th
 
 **Rolling back to Node requires the original database.** Stop the Rust service, use the Rust restore command below with `board-node.sqlite`, then switch to the previous image before starting Board. Edits made after that snapshot will be absent from the old board.
 
-Board merges card types and labels into tags on upgrade. Exact names merge once, with custom tag colors taking precedence over label colors. A copy of the original database is saved in `backups/pre-tags.sqlite` for version 1 or `backups/pre-merged-tags.sqlite` for version 2. Older versions cannot open the upgraded database.
+Board merges card types and labels into tags on upgrade. Exact names merge once, with custom tag colors taking precedence over label colors. A copy of the original database is saved in `backups/pre-tags.sqlite` for version 1 or `backups/pre-merged-tags.sqlite` for version 2. For versions 3 and 4, Board saves the original database in `backups/pre-field-removal.sqlite` before removing custom fields, their values and their history. Existing tags remain ordinary tags. Older versions cannot open the upgraded database.
 
 ### Backups and restore
 
