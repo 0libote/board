@@ -318,20 +318,11 @@ article.over {
   stroke-width: 2.4;
 }
 
-.Task,
 .Low {
   color: #498cf2;
 }
-.Bug,
 .Urgent {
   color: #ec5966;
-}
-.Feature {
-  color: #9362e8;
-  fill: #f1eafe;
-}
-.Improvement {
-  color: #0db498;
 }
 .High {
   color: #f38943;

@@ -5,7 +5,7 @@ type ChangeValue =
 type EventRow = { at: string; changes: [string, ChangeValue, ChangeValue][] };
 import React, { useState, useEffect } from "react";
 const Preview = React.lazy(() => import("./preview"));
-import { dependents, validTypes, withTypes } from "./model";
+import { dependents, validTags } from "./model";
 export function Notes({
   draft,
   edit,
@@ -76,14 +76,13 @@ const display = (v: ChangeValue) =>
         ? "Yes"
         : "No"
       : String(v || "None");
-function historyTypes(value: ChangeValue) {
-  if (typeof value === "string") return [value];
-  return Array.isArray(value) && value.every((v) => typeof v === "string")
-    ? value
-    : [];
-}
 function valid(p: Board, k: string, v: ChangeValue, id: number) {
-  if (k === "type") return validTypes(p, historyTypes(v));
+  if (k === "tags")
+    return (
+      Array.isArray(v) &&
+      v.every((tag) => typeof tag === "string") &&
+      validTags(p, v)
+    );
   if (k === "values")
     return Object.keys(v ?? {}).every((id) =>
       p.options?.fields.some((f) => f.id === id),
@@ -103,11 +102,6 @@ function valid(p: Board, k: string, v: ChangeValue, id: number) {
   if (k === "lane") return typeof v === "string" && p.lanes.includes(v);
   if (k === "module")
     return typeof v === "string" && (!v || p.modules.includes(v));
-  if (k === "labels")
-    return (
-      Array.isArray(v) &&
-      v.every((l) => typeof l === "string" && p.labels.includes(l))
-    );
   return !["created", "completed"].includes(k);
 }
 function fieldName(key: string) {
@@ -248,13 +242,7 @@ export function History({
                     {valid(p, k, from, draft.id) && (
                       <button
                         type="button"
-                        onClick={() =>
-                          restore(
-                            k === "type"
-                              ? withTypes(draft, historyTypes(from))
-                              : { ...draft, [k]: from },
-                          )
-                        }
+                        onClick={() => restore({ ...draft, [k]: from })}
                       >
                         Restore {fieldName(k).toLowerCase()}
                       </button>

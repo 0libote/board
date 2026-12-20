@@ -15,10 +15,6 @@ pub struct Options {
     pub singular: String,
     pub plural: String,
     pub start: String,
-    pub types: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub exclusive_types: Option<Vec<String>>,
     pub priority: String,
     pub hidden: Vec<String>,
     pub template: String,
@@ -50,15 +46,11 @@ pub struct Task {
     pub title: String,
     pub notes: String,
     pub lane: String,
-    pub r#type: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub extra_types: Option<Vec<String>>,
+    pub tags: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub values: Option<HashMap<String, String>>,
     pub priority: String,
-    pub labels: Vec<String>,
     pub module: String,
     pub due: String,
     pub archived: bool,
@@ -92,10 +84,10 @@ pub struct Board {
     pub theme: Option<Theme>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub label_colors: Option<HashMap<String, String>>,
+    pub tag_colors: Option<HashMap<String, String>>,
     #[ts(type = "number")]
     pub next: i64,
-    pub labels: Vec<String>,
+    pub tags: Vec<String>,
     pub modules: Vec<String>,
     pub lanes: Vec<String>,
     pub items: Vec<Task>,
@@ -144,35 +136,18 @@ fn unique<T: Eq + std::hash::Hash>(v: &[T]) -> bool {
 fn names(v: &[String], max: usize) -> bool {
     unique(v) && v.iter().all(|s| name(s, max))
 }
-impl Task {
-    pub fn types(&self) -> impl Iterator<Item = &String> {
-        std::iter::once(&self.r#type).chain(self.extra_types.iter().flatten())
-    }
-}
 impl Options {
     fn valid(&self) -> bool {
         let mut ids = HashSet::new();
         let mut labels = HashSet::new();
         name(&self.singular, 40)
             && name(&self.plural, 40)
-            && !self.types.is_empty()
-            && names(&self.types, 40)
-            && self
-                .exclusive_types
-                .as_ref()
-                .is_none_or(|v| unique(v) && v.iter().all(|k| self.types.contains(k)))
             && priority(&self.priority)
             && self.template.encode_utf16().count() <= 10000
             && self.hidden.iter().all(|s| {
                 matches!(
                     s.as_str(),
-                    "Type"
-                        | "Priority"
-                        | "Module"
-                        | "Labels"
-                        | "Due date"
-                        | "Dependencies"
-                        | "Notes"
+                    "Tags" | "Priority" | "Module" | "Due date" | "Dependencies" | "Notes"
                 )
             })
             && self
@@ -216,6 +191,7 @@ impl Theme {
     }
 }
 impl Board {
+    pub const DEFAULT_TAGS: [&str; 4] = ["Task", "Bug", "Feature", "Improvement"];
     pub const MAX_SAFE_ID: i64 = 9_007_199_254_740_991;
 
     pub fn done_lane(&self) -> &str {
@@ -252,23 +228,11 @@ impl Board {
                         .parse::<chrono::NaiveDate>()
                         .is_ok_and(|d| d.to_string() == t.due)))
             && (t.module.is_empty() || self.modules.contains(&t.module))
-            && t.labels.iter().all(|s| self.labels.contains(s))
             && t.blocked_by.as_ref().is_none_or(|ids| {
                 unique(ids) && ids.iter().all(|&n| n > 0 && n != t.id && n < self.next)
             })
-            && t.extra_types
-                .as_ref()
-                .is_none_or(|v| unique(v) && !v.contains(&t.r#type))
-            && t.types().all(|kind| {
-                self.options.as_ref().map_or_else(
-                    || matches!(kind.as_str(), "Task" | "Bug" | "Feature" | "Improvement"),
-                    |o| {
-                        o.types.contains(kind)
-                            && (t.extra_types.as_ref().is_none_or(Vec::is_empty)
-                                || !o.exclusive_types.as_ref().is_some_and(|v| v.contains(kind)))
-                    },
-                )
-            })
+            && unique(&t.tags)
+            && t.tags.iter().all(|tag| self.tags.contains(tag))
             && t.values.as_ref().is_none_or(|v| {
                 v.iter().all(|(k, s)| {
                     s.encode_utf16().count() <= 500
@@ -290,7 +254,7 @@ impl Board {
             || !(1..=Self::MAX_SAFE_ID).contains(&self.next)
             || self.lanes.is_empty()
             || !names(&self.lanes, 200)
-            || !names(&self.labels, 200)
+            || !names(&self.tags, 200)
             || !names(&self.modules, 200)
             || self
                 .options
@@ -306,9 +270,9 @@ impl Board {
                 .is_some_and(|n| !n.is_empty() && !self.lanes.contains(n))
             || self.theme.as_ref().is_some_and(|t| !t.valid())
             || self
-                .label_colors
+                .tag_colors
                 .as_ref()
-                .is_some_and(|m| m.values().any(|v| !color(v)))
+                .is_some_and(|m| m.iter().any(|(k, v)| !self.tags.contains(k) || !color(v)))
         {
             return false;
         }

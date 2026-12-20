@@ -94,9 +94,9 @@ async function trial(mode: Mode, size: number) {
       id: index + 1,
       title: `Task ${index + 1}`,
       lane: board.lanes[0],
-      type: "Feature",
+      tags: ["Feature"],
       priority: "Medium",
-      labels: [],
+
       module: "",
       due: "",
       notes: "",

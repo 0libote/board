@@ -10,8 +10,9 @@ import {
   changeGroup,
   customValues,
   plural,
+  tagColor,
 } from "./model";
-import { Select, IconButton, colors } from "./items";
+import { Select, IconButton } from "./items";
 
 type PaletteColors = NonNullable<Theme["custom"]>;
 const themes: Record<string, PaletteColors> = {
@@ -325,11 +326,11 @@ export function Dashboard({
             ))}
           </div>
         </section>
-        {["Modules", "Labels"].map((title) => (
+        {["Modules", "Tags"].map((title) => (
           <section key={title}>
             <h3>{title}</h3>
             <button onClick={() => navigate(title)}>
-              Manage {p[title === "Labels" ? "labels" : "modules"].length}{" "}
+              Manage {p[title === "Tags" ? "tags" : "modules"].length}{" "}
               {title.toLowerCase()}
               <ChevronRight />
             </button>
@@ -340,20 +341,20 @@ export function Dashboard({
         </button>
       </div>
     );
-  const group = page === "Labels" ? "labels" : "modules";
-  const labels = group === "labels";
+  const group = page === "Tags" ? "tags" : "modules";
+  const tags = group === "tags";
   return (
     <div className="dashboard">
       <h1>{page}</h1>
       {removing && (
         <Confirmation
-          title={labels ? "Delete label?" : "Delete module?"}
+          title={tags ? "Delete tag?" : "Delete module?"}
           description={
             "“" +
             removing +
             "” will be removed from all items. The items will be kept."
           }
-          action={labels ? "Delete label" : "Delete module"}
+          action={tags ? "Delete tag" : "Delete module"}
           onCancel={() => setRemoving(undefined)}
           onConfirm={() => {
             setRemoving(undefined);
@@ -371,11 +372,18 @@ export function Dashboard({
         Add {group.slice(0, -1)}
       </button>
       <div className="panels">
-        {p[group].map((name, index) => {
-          const color = p.labelColors?.[name] || colors[index % colors.length];
+        {p[group].map((name) => {
+          const color = tagColor(p, name);
           const scoped = items.filter((i) =>
-            labels ? i.labels.includes(name) : i.module === name,
+            tags ? i.tags.includes(name) : i.module === name,
           );
+          const clash = (value: string) =>
+            value !== name &&
+            p[group].some(
+              (v) =>
+                v !== name &&
+                (tags ? v.toLowerCase() === value.toLowerCase() : v === value),
+            );
           return (
             <section key={name}>
               {editing?.old === name ? (
@@ -383,8 +391,7 @@ export function Dashboard({
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const next = editing.name.trim();
-                    if (!next || (next !== name && p[group].includes(next)))
-                      return;
+                    if (!next || clash(next)) return;
                     if (
                       await save(
                         changeGroup(p, group, name, next, editing.color),
@@ -395,16 +402,16 @@ export function Dashboard({
                 >
                   <input
                     required
-                    maxLength={48}
+                    maxLength={tags ? 200 : 48}
                     aria-label="Name"
                     value={editing.name}
                     onChange={(e) =>
                       setEditing({ ...editing, name: e.target.value })
                     }
                   />
-                  {labels && (
+                  {tags && (
                     <input
-                      aria-label="Label color"
+                      aria-label="Tag color"
                       type="color"
                       value={editing.color}
                       onChange={(e) =>
@@ -412,10 +419,9 @@ export function Dashboard({
                       }
                     />
                   )}
-                  {editing.name.trim() !== name &&
-                    p[group].includes(editing.name.trim()) && (
-                      <small>Name already exists</small>
-                    )}
+                  {clash(editing.name.trim()) && (
+                    <small>Name already exists</small>
+                  )}
                   <div className="actions">
                     <button className="primary">Save</button>
                     <button type="button" onClick={() => setEditing(null)}>
@@ -429,7 +435,7 @@ export function Dashboard({
                     <button
                       onClick={() => navigate("Work items", { [group]: name })}
                     >
-                      {labels ? <i style={{ background: color }} /> : <Box />}
+                      {tags ? <i style={{ background: color }} /> : <Box />}
                       {name}
                     </button>
                     <IconButton
@@ -476,7 +482,7 @@ export function Palette({
     run,
     kind: "Command",
   }));
-  for (const group of ["modules", "labels"] as const)
+  for (const group of ["modules", "tags"] as const)
     for (const v of p[group])
       entries.push({
         title: v,
@@ -489,7 +495,7 @@ export function Palette({
     entries.push({
       title: i.title,
       kind: p.key + "-" + i.id,
-      extra: [i.notes, i.module, ...i.labels, ...customValues(i)].join(" "),
+      extra: [i.notes, i.module, ...i.tags, ...customValues(i)].join(" "),
       run: () => open(i),
     });
   const words = q.toLowerCase().trim().split(/\s+/);

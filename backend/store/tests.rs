@@ -2,7 +2,11 @@ use super::*;
 use tempfile::tempdir;
 
 fn demo() -> Board {
-    serde_json::from_str(include_str!("demo.json")).unwrap()
+    migrate::upgrade(
+        serde_json::from_str(include_str!("demo.json")).unwrap(),
+        None,
+    )
+    .unwrap()
 }
 
 fn legacy(path: &Path, projects: &[Board]) -> Result<Connection> {
@@ -195,7 +199,7 @@ fn create_move_and_delete_preserve_size_order_and_links() -> Result<()> {
     let mut db = open(Path::new(":memory:"))?;
     let mut item = demo().items[0].clone();
     item.module.clear();
-    item.labels.clear();
+    item.tags.clear();
     for id in 1..=10 {
         item.id = id;
         if id == 10 {
@@ -286,27 +290,70 @@ fn oversized_legacy_counter_is_rebuilt_without_renumbering_cards() -> Result<()>
 }
 
 #[test]
-fn card_types_must_be_known_unique_and_compatible() {
-    let mut board = demo();
+fn tags_are_optional_unique_and_known() {
+    let board = demo();
     let mut item = board.items[0].clone();
-    assert!(board.valid_task(&item));
-    item.extra_types = Some(vec!["Bug".into()]);
-    assert!(board.valid_task(&item));
-    board.options = Some(
-        serde_json::from_value(json!({
-            "types": ["Feature", "Bug"], "exclusiveTypes": ["Bug"],
-            "start": "Backlog", "singular": "Card", "plural": "Cards",
-            "priority": "Medium", "hidden": [], "template": "",
-            "limits": {}, "colors": {}, "fields": []
-        }))
-        .unwrap(),
+    for (tags, valid) in [
+        (vec![], true),
+        (vec!["Feature", "Bug"], true),
+        (vec!["Bug", "Bug"], false),
+        (vec!["Unknown"], false),
+    ] {
+        item.tags = tags.into_iter().map(String::from).collect();
+        assert_eq!(board.valid_task(&item), valid);
+    }
+}
+
+#[test]
+fn migrate_card_tags() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("board.sqlite");
+    let db = open(&path)?;
+    let mut board = demo();
+    board.items.truncate(1);
+    write_board(&db, board, 7, None, 0)?;
+    db.execute_batch(r#"PRAGMA user_version=1;
+        UPDATE tasks SET data=json_set(json_remove(data,'$.tags'),'$.labels',json('["Bug","Design"]'),'$.type','Feature','$.extraTypes',json('["Bug"]'));
+        UPDATE board SET metadata=json_set(json_remove(metadata,'$.tags','$.tagColors'),'$.labels',json('["Bug","Design"]'),'$.options',json('{"types":["Feature","Bug"],"exclusiveTypes":["Bug"],"start":"Backlog","singular":"card","plural":"cards","priority":"Medium","hidden":["Type","Labels"],"template":"","limits":{},"colors":{},"fields":[]}'));"#)?;
+    drop(db);
+    let db = open(&path)?;
+    let board = read(&db)?.projects.remove(0);
+    assert!(dir.path().join("backups/pre-tags.sqlite").exists());
+    assert_eq!(board.items[0].tags, ["Feature", "Bug", "Design"]);
+    assert_eq!(board.options.unwrap().hidden, ["Tags"]);
+    Ok(())
+}
+
+#[test]
+fn merge_existing_tags_and_labels() -> Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("board.sqlite");
+    let db = open(&path)?;
+    let mut board = demo();
+    board.items.truncate(1);
+    write_board(&db, board, 7, None, 0)?;
+    db.execute_batch(r##"PRAGMA user_version=2;
+        INSERT INTO history VALUES('PRO',24,6,'2026-02-13','[["tags",["Unused"],["Feature"]],["labels",["Design"],["Feature","Design"]]]');
+        INSERT INTO history VALUES('PRO',24,5,'2026-02-12','[["labels",[],["Design"]]]');
+        UPDATE tasks SET data=json_set(data,'$.archived',json('true'),'$.tags',json('["Feature"]'),'$.labels',json('["Feature","Design"]'));
+        UPDATE board SET metadata=json_set(json_remove(metadata,'$.tags','$.tagColors'),'$.labels',json('["Feature","Design","Unused"]'),'$.labelColors',json('{"Feature":"#000000","Design":"#abcdef"}'),'$.options',json('{"tags":["Feature"],"tagColors":{"Feature":"#123456"},"start":"Backlog","singular":"card","plural":"cards","priority":"Medium","hidden":[],"template":"","limits":{},"colors":{},"fields":[]}'));"##)?;
+    drop(db);
+    let db = open(&path)?;
+    let board = read(&db)?.projects.remove(0);
+    let events = history(&db, "PRO", 24)?;
+    assert_eq!(
+        events[0]["changes"],
+        json!([["tags", ["Unused", "Design"], ["Feature", "Design"]]])
     );
-    assert!(!board.valid_task(&item));
-    item.extra_types = Some(vec!["Feature".into()]);
-    assert!(!board.valid_task(&item));
-    item.extra_types = Some(vec!["Unknown".into()]);
-    assert!(!board.valid_task(&item));
-    item.r#type = "Bug".into();
-    item.extra_types = None;
-    assert!(board.valid_task(&item));
+    assert_eq!(
+        events[1]["changes"],
+        json!([["tags", ["Unused"], ["Unused", "Design"]]])
+    );
+    assert_eq!(board.tags, ["Feature", "Design", "Unused"]);
+    assert_eq!(board.items[0].tags, ["Feature", "Design"]);
+    assert!(board.items[0].archived);
+    let colors = board.tag_colors.unwrap();
+    assert_eq!(colors["Feature"], "#123456");
+    assert_eq!(colors["Design"], "#abcdef");
+    Ok(())
 }

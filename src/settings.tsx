@@ -1,3 +1,4 @@
+import { Confirmation } from "./confirmation";
 import { Integrations } from "./mcp";
 import { Plug } from "lucide-react";
 import type { Board, Options, Field } from "./generated";
@@ -34,8 +35,8 @@ import {
   applyColumns,
   doneLane,
   progressLane,
-  cardTypes,
-  taskTypes,
+  boardOptions,
+  tagColor,
   builtinFields,
   noun,
   plural,
@@ -89,31 +90,31 @@ function CardPreview({
   view,
   index,
   select,
-  type,
+  renamed,
 }: {
   draft: Board;
   view: DisplayProps["view"];
   index: number;
   select: (index: number) => void;
-  type: string;
+  renamed: Map<string, string>;
 }) {
   const count = draft.items.length;
-  const current = draft.items[index - 1];
-  const sampleLabel = draft.labels[0] || "Planning";
-  const project =
-    current || draft.labels.length
-      ? draft
-      : { ...draft, labels: [sampleLabel] };
+  const source = draft.items[index - 1];
+  const current = source && {
+    ...source,
+    tags: source.tags.flatMap((tag) => renamed.get(tag) || []),
+  };
+  const project = draft;
   const item = current ?? {
     title: "Review the launch checklist",
     id: draft.next,
-    type,
+    tags: draft.tags.slice(0, 1),
     priority: "High",
     due: day(),
     lane: draft.lanes[0],
     archived: false,
     notes: "",
-    labels: [sampleLabel],
+
     module: draft.modules[0] || "Website",
     values: Object.fromEntries(
       (draft.options?.fields ?? []).map((f) => [
@@ -224,35 +225,44 @@ export function SettingsPanel({
   const [roles, setRoles] = useState(() => rolesFor(p));
   const [local, localEdit] = useState(view);
   const [preview, selectPreview] = useState(0);
-  const [newType, setNewType] = useState("");
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [newTag, setNewTag] = useState("");
   const [error, warn] = useState("");
-  const options: Options = draft.options || {
-    start: p.lanes[0],
-    limits: {},
-    colors: {},
-    singular: noun(p),
-    plural: plural(p),
-    hidden: [],
-    template: "",
-    priority: "Medium",
-    fields: [],
-    types: cardTypes(p),
-  };
+  const options = boardOptions(draft);
   const patch = (values: Partial<Options>) =>
     edit({ ...draft, options: { ...options, ...values } });
-  const kinds = options.types;
-  const exclusive = options.exclusiveTypes ?? [];
-  const usedTypes = new Set(p.items.flatMap(taskTypes));
-  const combined = new Set(
-    p.items.filter((i) => i.extraTypes?.length).flatMap(taskTypes),
+  const [rows, setRows] = useState(() =>
+    p.tags.map((original) => ({
+      original,
+      name: original,
+      color: tagColor(p, original),
+    })),
   );
-  function addType() {
-    const name = newType.trim();
+  const counts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of p.items)
+      for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    return counts;
+  }, [p.items]);
+  const tags = rows.map((row) => row.name.trim());
+  const renamed = new Map(
+    rows
+      .filter((row) => row.original)
+      .map((row) => [row.original, row.name.trim()]),
+  );
+  const tagColors = Object.fromEntries(
+    rows.map((row) => [row.name.trim(), row.color]),
+  );
+  function changeTag(index: number, patch: Partial<(typeof rows)[number]>) {
+    setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function addTag() {
+    const name = newTag.trim();
     if (!name) return;
-    if (kinds.some((k) => k.toLowerCase() === name.toLowerCase()))
-      return fail("Card fields", "That card type already exists.");
-    patch({ types: [...kinds, name] });
-    setNewType("");
+    if (tags.some((t) => t.toLowerCase() === name.toLowerCase()))
+      return fail("Card fields", "That tag already exists.");
+    setRows([...rows, { original: "", name, color: tagColor(p, name) }]);
+    setNewTag("");
     warn("");
   }
   function preset([title, , singular, plural, lanes, kinds]: Preset) {
@@ -266,16 +276,19 @@ export function SettingsPanel({
         singular,
         plural,
         start: lanes[0],
-        types: [...new Set([...kinds, ...usedTypes])],
-        exclusiveTypes: exclusive.filter(
-          (k) => kinds.includes(k) || usedTypes.has(k),
-        ),
         colors: {},
         limits: {},
       },
     };
+    const keep = rows.filter((row) => counts.has(row.original));
+    setRows([
+      ...kinds
+        .filter((name) => !keep.some((r) => r.name === name))
+        .map((name) => ({ name, original: "", color: tagColor(p, name) })),
+      ...keep,
+    ]);
     edit(next);
-    setNewType("");
+    setNewTag("");
     setMapping(layoutMapping(p, initialColumns(next)));
     setColumns(initialColumns(next));
     setRoles(rolesFor(next));
@@ -309,10 +322,10 @@ export function SettingsPanel({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (newType.trim())
+    if (newTag.trim())
       return fail(
         "Card fields",
-        "Add the new card type or clear its name before saving.",
+        "Add the new tag or clear its name before saving.",
       );
     const name = draft.name.trim();
     if (!name || !options.singular.trim() || !options.plural.trim())
@@ -343,30 +356,34 @@ export function SettingsPanel({
     )
       return fail("Card fields", "Give each custom field a unique name.");
     if (
-      !kinds.length ||
-      new Set(kinds).size !== kinds.length ||
-      kinds.some((t) => t.length > 40)
+      tags.some((t) => !t || t.length > 200) ||
+      new Set(tags).size !== tags.length ||
+      rows.some(
+        (row, i) =>
+          row.original !== tags[i] &&
+          tags.some(
+            (tag, j) => i !== j && tag.toLowerCase() === tags[i].toLowerCase(),
+          ),
+      )
     )
       return fail(
         "Card fields",
-        "Use unique types of up to 40 characters each.",
-      );
-    const missing = [...usedTypes].filter((k) => !kinds.includes(k));
-    if (missing.length)
-      return fail(
-        "Card fields",
-        "These types are still in use. Keep " +
-          missing.join(", ") +
-          " in the list.",
+        "Give each tag a unique name of up to 200 characters.",
       );
     const next = applyColumns(
       {
         ...draft,
         name,
+        tags,
+        tagColors,
+        items: draft.items.map((item) => ({
+          ...item,
+          tags: item.tags.flatMap((tag) => renamed.get(tag) || []),
+        })),
         options: {
           ...options,
           fields,
-          types: kinds,
+
           singular: options.singular.trim(),
           plural: options.plural.trim(),
         },
@@ -388,9 +405,8 @@ export function SettingsPanel({
         filter: {
           ...local.filter,
           lane: mapped(local.filter.lane),
-          type: kinds.includes(local.filter.type ?? "")
-            ? local.filter.type
-            : "",
+          tags: renamed.get(local.filter.tags ?? "") || "",
+          additionalTag: renamed.get(local.filter.additionalTag ?? "") || "",
         },
       });
   }
@@ -416,11 +432,11 @@ export function SettingsPanel({
         <div className="pref-body" key={tab}>
           {["My view", "Appearance", "Card fields"].includes(tab) && (
             <CardPreview
-              draft={draft}
+              draft={{ ...draft, options, tags, tagColors }}
               view={local}
               index={preview}
               select={selectPreview}
-              type={kinds[0]}
+              renamed={renamed}
             />
           )}
           {tab === "MCP" && <Integrations />}
@@ -454,7 +470,7 @@ export function SettingsPanel({
                 <h3>Starting layouts</h3>
                 <small>
                   Try a layout, then make it yours. This changes columns, card
-                  names and types. Your appearance settings stay the same.
+                  names and tags. Your appearance settings stay the same.
                 </small>
                 <div className="preset-grid">
                   {presets.map((row) => {
@@ -656,97 +672,81 @@ export function SettingsPanel({
                   </label>
                 ))}
               </div>
-              <h3>Card types</h3>
+              <h3>Tags</h3>
+              {removing !== null && (
+                <Confirmation
+                  title={"Remove “" + rows[removing].name + "”?"}
+                  description="Saving changes will remove this tag from every card, including archived cards."
+                  action="Remove tag"
+                  onCancel={() => setRemoving(null)}
+                  onConfirm={() => {
+                    setRows(rows.filter((_, i) => i !== removing));
+                    setRemoving(null);
+                  }}
+                />
+              )}
               <small>
-                Cards can have several types. Turn on “Use alone” to prevent a
-                type from being combined with others.
+                Choose any number of tags per card. Changes apply to all cards,
+                including archived ones.
               </small>
-              <div className="type-list">
-                {kinds.map((kind, index) => {
-                  const alone = exclusive.includes(kind);
+              <div>
+                {rows.map(({ original, name, color }, index) => {
+                  const count = counts.get(original) ?? 0;
                   return (
-                    <div className="type-row" key={kind}>
-                      <strong>{kind}</strong>
+                    <div className="tag-row" key={index}>
+                      <input
+                        type="color"
+                        aria-label={"Color for " + name}
+                        value={color}
+                        onChange={(e) =>
+                          changeTag(index, { color: e.target.value })
+                        }
+                      />
+                      <input
+                        aria-label={"Tag name " + (index + 1)}
+                        maxLength={200}
+                        value={name}
+                        onChange={(e) =>
+                          changeTag(index, { name: e.target.value })
+                        }
+                      />
+                      <small>
+                        {count} {count === 1 ? "card" : "cards"}
+                      </small>
                       <button
                         type="button"
-                        aria-label={"Make " + kind + " default"}
-                        aria-pressed={!index}
-                        className={!index ? "active" : ""}
-                        onClick={() =>
-                          patch({
-                            types: [kind, ...kinds.filter((k) => k !== kind)],
-                          })
-                        }
-                      >
-                        {index ? "Set default" : "Default"}
-                      </button>
-                      <label
-                        className="tick"
-                        title={
-                          combined.has(kind)
-                            ? "Already combined on a card"
-                            : undefined
-                        }
-                      >
-                        <input
-                          type="checkbox"
-                          aria-label={"Use " + kind + " alone"}
-                          checked={alone}
-                          disabled={combined.has(kind)}
-                          onChange={() =>
-                            patch({
-                              exclusiveTypes: alone
-                                ? exclusive.filter((k) => k !== kind)
-                                : [...exclusive, kind],
-                            })
-                          }
-                        />
-                        Use alone
-                      </label>
-                      <button
-                        type="button"
-                        aria-label={"Remove " + kind}
-                        title={
-                          usedTypes.has(kind)
-                            ? "In use on a card"
-                            : kinds.length === 1
-                              ? "Keep at least one type"
-                              : "Remove type"
-                        }
-                        disabled={usedTypes.has(kind) || kinds.length === 1}
-                        onClick={() =>
-                          patch({
-                            types: kinds.filter((k) => k !== kind),
-                            exclusiveTypes: exclusive.filter((k) => k !== kind),
-                          })
-                        }
+                        aria-label={"Remove " + name}
+                        onClick={() => {
+                          if (count) setRemoving(index);
+                          else setRows(rows.filter((_, i) => i !== index));
+                        }}
                       >
                         <Trash2 />
                       </button>
                     </div>
                   );
                 })}
-                <div className="type-row">
+                <div className="tag-row">
                   <input
-                    aria-label="New card type"
-                    placeholder="New card type"
-                    maxLength={40}
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
+                    aria-label="New tag"
+                    placeholder="New tag"
+                    maxLength={200}
+                    value={newTag}
+                    onChange={(e) => setNewTag(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                         e.preventDefault();
-                        addType();
+                        addTag();
                       }
                     }}
                   />
                   <button
                     type="button"
-                    disabled={!newType.trim()}
-                    onClick={addType}
+                    disabled={!newTag.trim()}
+                    onClick={addTag}
                   >
                     <Plus />
-                    Add type
+                    Add tag
                   </button>
                 </div>
               </div>

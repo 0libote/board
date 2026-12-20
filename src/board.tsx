@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import React, { useState } from "react";
 import { Plus, Ellipsis, ChevronDown, ChevronRight } from "lucide-react";
 import { Card, Status, IconButton, priorities, Select } from "./items";
-import { doneLane, progressLane, noun, cardTypes } from "./model";
+import { doneLane, progressLane, noun } from "./model";
 
 export function useView(p: Project) {
   const key = p.key;
@@ -21,11 +21,32 @@ export function useView(p: Project) {
     filter: {},
     ...views[key],
   };
-  view.filter = { ...view.filter };
-  if (!cardTypes(p).includes(view.filter.type ?? "")) delete view.filter.type;
+  const { type, labels, ...filter } = view.filter as View["filter"] & {
+    type?: string;
+    labels?: string;
+  };
+  view.filter = filter;
+  if (view.group === "Label") view.group = "Tag";
+  if (view.fields.includes("Labels") || view.fields.includes("Type")) {
+    const hidden =
+      view.fields.includes("Labels") &&
+      (view.fields.includes("Tags") || view.fields.includes("Type"));
+    view.fields = view.fields.filter(
+      (f) => !["Labels", "Tags", "Type"].includes(f),
+    );
+    if (hidden) view.fields.push("Tags");
+  }
+  const selected = [
+    ...new Set(
+      [filter.tags ?? type, filter.additionalTag ?? labels].filter(
+        (t): t is string => !!t && p.tags.includes(t),
+      ),
+    ),
+  ];
+  filter.tags = selected[0];
+  filter.additionalTag = selected[1];
   if (!p.lanes.includes(view.filter.lane ?? "")) delete view.filter.lane;
-  for (const group of ["modules", "labels"] as const)
-    if (!p[group].includes(view.filter[group] ?? "")) delete view.filter[group];
+  if (!p.modules.includes(filter.modules ?? "")) delete filter.modules;
   function change(patch: Partial<View>, destination = key) {
     const next = {
       ...views,
@@ -41,7 +62,7 @@ export function Display({ view, change }: DisplayProps) {
     <>
       <Select
         label="Group by"
-        options={["None", "Priority", "Module", "Label"]}
+        options={["None", "Priority", "Module", "Tag"]}
         value={view.group}
         onChange={(group) => change({ group })}
       />
@@ -55,24 +76,22 @@ export function Display({ view, change }: DisplayProps) {
       </label>
       <div>Show on cards</div>
       <div className="choices">
-        {["ID", "Type", "Priority", "Labels", "Due date", "Module"].map(
-          (name) => (
-            <label key={name} className="tick">
-              <input
-                type="checkbox"
-                checked={!view.fields.includes(name)}
-                onChange={(e) =>
-                  change({
-                    fields: e.target.checked
-                      ? view.fields.filter((f) => f !== name)
-                      : [...view.fields, name],
-                  })
-                }
-              />
-              {name}
-            </label>
-          ),
-        )}
+        {["ID", "Tags", "Priority", "Due date", "Module"].map((name) => (
+          <label key={name} className="tick">
+            <input
+              type="checkbox"
+              checked={!view.fields.includes(name)}
+              onChange={(e) =>
+                change({
+                  fields: e.target.checked
+                    ? view.fields.filter((f) => f !== name)
+                    : [...view.fields, name],
+                })
+              }
+            />
+            {name}
+          </label>
+        ))}
       </div>
       <button
         type="button"
@@ -171,8 +190,8 @@ export function Board({
   const groups =
     group === "Priority"
       ? Object.keys(priorities).reverse()
-      : group === "Label"
-        ? [...p.labels, ""]
+      : group === "Tag"
+        ? [...p.tags, ""]
         : group === "Module"
           ? [...p.modules, ""]
           : [null];
@@ -180,10 +199,10 @@ export function Board({
     g === null ||
     (group === "Priority"
       ? i.priority === g
-      : group === "Label"
+      : group === "Tag"
         ? g
-          ? i.labels.includes(g)
-          : !i.labels.length
+          ? i.tags.includes(g)
+          : !i.tags.length
         : i.module === g);
   function assign(i: Task, g: GroupValue, from?: GroupValue) {
     if (g === null) return i;
@@ -191,7 +210,7 @@ export function Board({
     if (group === "Module") return { ...i, module: g };
     return {
       ...i,
-      labels: g ? [...new Set([...i.labels.filter((l) => l !== from), g])] : [],
+      tags: g ? [...new Set([...i.tags.filter((l) => l !== from), g])] : [],
     };
   }
   function drop(lane: string, g: GroupValue, before: number) {

@@ -6,15 +6,13 @@ import {
   blocked,
   changeGroup,
   dashboard,
-  defaultTypes,
+  defaultTags,
   dependents,
   hasCycle,
   initialColumns,
   layoutMapping,
   removeItem,
-  taskTypes,
-  validTypes,
-  withTypes,
+  validTags,
 } from "../src/model";
 
 test("dependencies detect cycles and missing cards, and resolve on completion or deletion", () => {
@@ -35,18 +33,18 @@ test("dependencies detect cycles and missing cards, and resolve on completion or
   expect(removeItem(p, b.id).items[0].blockedBy).toEqual([]);
 });
 
-test("renaming labels and deleting modules also updates archived cards", () => {
+test("renaming tags and deleting modules also updates archived cards", () => {
   const p = board();
   p.items[0].archived = true;
-  const renamed = changeGroup(p, "labels", "Design", "New", "#cccccc");
+  const renamed = changeGroup(p, "tags", "Design", "New", "#cccccc");
   const updated = changeGroup(renamed, "modules", "Website", "");
   expect(updated.items[0]).toMatchObject({
-    labels: ["New"],
+    tags: ["New"],
     module: "",
     archived: true,
   });
-  expect(updated.labelColors?.New).toBe("#cccccc");
-  expect(p.items[0].labels).toEqual(["Design"]);
+  expect(updated.tagColors?.New).toBe("#cccccc");
+  expect(p.items[0].tags).toEqual(["Design"]);
 });
 
 test("Home respects local week boundaries, column roles, and archived items", () => {
@@ -76,7 +74,7 @@ const settings: Options = {
   singular: "book",
   plural: "Books",
   priority: "Low",
-  types: ["Book", ...defaultTypes],
+
   template: "## Notes",
   hidden: ["Priority"],
   fields: [{ id: "fa", name: "Author", kind: "Text", show: true }],
@@ -85,36 +83,18 @@ const settings: Options = {
   start: "Backlog",
 };
 
-test("single-type cards round-trip through multiple selections", () => {
-  const item = task(1, "Backlog");
-  expect(taskTypes(item)).toEqual(["Task"]);
-  const combined = withTypes(item, ["Task", "Book"]);
-  expect(taskTypes(combined)).toEqual(["Task", "Book"]);
-  const single = withTypes(combined, ["Book"]);
-  expect(single.type).toBe("Book");
-  expect(single.extraTypes).toBeUndefined();
+test("restore allows empty or combined tags but rejects missing and duplicate tags", () => {
+  const p = { ...board(), tags: ["Book", ...defaultTags], options: settings };
+  expect(validTags(p, [])).toBe(true);
+  expect(validTags(p, ["Task", "Book"])).toBe(true);
+  expect(validTags(p, ["Removed"])).toBe(false);
+  expect(validTags(p, ["Book", "Book"])).toBe(false);
 });
-
-test("restorable card types must still be compatible with board rules", () => {
-  const p = { ...board(), options: { ...settings, exclusiveTypes: ["Bug"] } };
-  expect(validTypes(p, ["Bug"])).toBe(true);
-  expect(validTypes(p, ["Task", "Book"])).toBe(true);
-  for (const kinds of [
-    [],
-    ["Removed"],
-    ["Book", "Book"],
-    ["Task", "Bug"],
-    ["Bug", "Task"],
-  ]) {
-    expect(validTypes(p, kinds)).toBe(false);
-  }
-});
-
 test("column edits preserve card identity, archive state, defaults and limits", () => {
   const p = board();
   p.items[0].archived = true;
   p.items[0].values = { fa: "Jane Austen" };
-  p.items[0].type = "Book";
+  p.items[0].tags = ["Book"];
   const cols = initialColumns(p);
   cols[0].name = "Queue";
   cols[0].limit = "2";

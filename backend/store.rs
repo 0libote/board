@@ -19,20 +19,28 @@ pub fn open(path: &Path) -> Result<Connection> {
     let mut db = Connection::open(path)?;
     let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
     ensure!(
-        (0..=1).contains(&version),
+        (0..=3).contains(&version),
         "Unsupported Board database version {version}"
     );
     if version == 0 && db.table_exists(None, "workspace")? {
         snapshots::snapshot(&db, path, "pre-rust.sqlite")?;
     }
+    if version == 1 {
+        snapshots::snapshot(&db, path, "pre-tags.sqlite")?;
+    }
+    if version == 2 {
+        snapshots::snapshot(&db, path, "pre-merged-tags.sqlite")?;
+    }
     db.pragma_update(None, "journal_mode", "WAL")?;
     db.pragma_update(None, "foreign_keys", true)?;
-    if version == 0 {
+    if version < 3 {
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if tx.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? == 0 {
-            migrate::initialize(&tx)?;
-            tx.pragma_update(None, "user_version", 1)?;
+        match tx.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? {
+            0 => migrate::initialize(&tx)?,
+            1 | 2 => migrate::tags(&tx)?,
+            _ => {}
         }
+        tx.pragma_update(None, "user_version", 3)?;
         tx.commit()?;
     }
     Ok(db)
@@ -106,21 +114,15 @@ fn record(
     }
     let mut changes = Vec::new();
     if let Some(before) = prior {
-        let history_value = |task: &Task| -> Result<Value> {
-            let mut value = serde_json::to_value(task)?;
-            value["type"] = json!(task.types().collect::<Vec<_>>());
-            Ok(value)
-        };
-        let a = history_value(before)?;
-        let b = history_value(item)?;
+        let a = serde_json::to_value(before)?;
+        let b = serde_json::to_value(item)?;
         for field in [
             "title",
             "notes",
             "lane",
-            "type",
+            "tags",
             "values",
             "priority",
-            "labels",
             "module",
             "due",
             "archived",

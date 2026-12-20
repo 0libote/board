@@ -23,7 +23,7 @@
     color-mix(in srgb, #080808, var(--b) calc(var(--tint) * 0.12))
   );
 }
-[data-palette="Mono"] :is(.card-type, .priority) svg {
+[data-palette="Mono"] .priority svg {
   color: var(--muted);
   fill: none;
 }

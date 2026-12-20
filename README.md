@@ -39,9 +39,9 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 
 ## Using Board
 
-- Each installation has one board. Rename it in **Board settings** and use modules and labels to organise work.
+- Each installation has one board. Rename it in **Board settings** and use modules and tags to organise work.
 - Drag cards between columns or open an item and change its status. Manual drag resets sorting. Add columns from the board menu and rename them from each column menu.
-- Add modules and labels with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
+- Add modules and tags with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
 - Visible boards receive revision updates over WebSocket and catch up when reopened or reconnected. Reverse proxies must forward WebSocket upgrades at `/api/workspace/live`, preserve the Host header and set X-Forwarded-Proto for HTTPS. Updates pause during saves, unsaved edits, card creation and settings changes. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
 ### Connect an assistant with MCP
@@ -68,16 +68,17 @@ Open **Board settings** from the sidebar or the board menu. Choose **Save change
 
 - **General** sets the board name, singular and plural card names, starting column, priority and Markdown notes template. Try Everyday, Reading, Content or Hiring as a starting point. When cards already exist, review the destination for each occupied column, including archived cards. A layout changes the current board and retains existing card data.
 - **Columns** controls names, colours, order and the columns used for progress tracking. Limits show a warning when the active count is over the limit. You can still move cards freely. Move all cards out before deleting a column.
-- **Card fields** lets you hide built-in fields, change types and add text, number, date or checkbox fields. Select **On card** to show values on the board. Clear all values before removing a field or changing its type.
-- **Appearance** defaults to Mono, which keeps colour for labels and status. Six colour palettes are also available in light or dark mode. Pick a starting palette, then choose **Custom** to edit the gradient, sidebar and accent with the colour picker or six-digit hex codes. **Save changes** stores one custom palette per board. Switching to a preset or resetting appearance keeps your custom colours available.
+- **Tags** are optional. Find or create them in the card editor. New cards inherit an active tag filter. Rename, recolor or remove tags in **Board settings → Card fields**. Changes apply to archived cards too.
+- **Card fields** lets you hide built-in fields, manage tags and add text, number, date or checkbox fields. Select **On card** to show values on the board. Clear all values before removing a field or changing its type.
+- **Appearance** defaults to Mono, which keeps colour for tags and status. Six colour palettes are also available in light or dark mode. Pick a starting palette, then choose **Custom** to edit the gradient, sidebar and accent with the colour picker or six-digit hex codes. **Save changes** stores one custom palette per board. Switching to a preset or resetting appearance keeps your custom colours available.
 - **My view** controls grouping, layout, completed-column visibility and card details for this browser. Other settings apply across devices.
 
 ### Finding and organising work
 
 - **Overview** shows unfinished tasks and progress by column. This week runs through Sunday in your browser’s time zone. Board settings let you assign the completed and in-progress columns.
-- Click **Modules** or **Labels** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks.
+- Click **Modules** or **Tags** to manage names, colours and assignments. Removing a group clears its assignments while keeping the tasks.
 - Open **Board settings** for a live appearance preview. Save to share the theme across devices. Board options control grouping, visible card fields and completed-column visibility. These display choices, filters and sorting are local to each browser.
-- Click **Add card** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-label card appears once per label. Right-click a card for quick actions.
+- Click **Add card** in a column for quick entry, or use **+** for full details. Dragging between groups changes the corresponding property. A multi-tag card appears once per tag. Right-click a card for quick actions.
 - Existing tasks autosave after a pause. **Done** saves pending edits and closes the panel. New tasks require **Create card**. Existing cards open in **View** so you can tick checkboxes. Choose **Edit** to change the Markdown. Use **Blocked by** to link dependencies. Blocked is an indicator and does not prevent moving the task.
 - In **History**, filter by field or switch between newest and oldest first. Expand **Notes** to compare versions. History begins with changes made after this upgrade. Restoring a field records another change. Permanent deletion also removes history. The JSON export contains the current board only. A database backup includes history.
 
@@ -104,7 +105,7 @@ Older multi-project installations merge into the first active non-demo board. Th
 
 **Rolling back to Node requires the original database.** Stop the Rust service, use the Rust restore command below with `board-node.sqlite`, then switch to the previous image before starting Board. Edits made after that snapshot will be absent from the old board.
 
-Before switching to a version that supports only one type per card, back up the database. Saving in that version can discard additional card types and “Use alone” rules.
+Board merges card types and labels into tags on upgrade. Exact names merge once, with custom tag colors taking precedence over label colors. A copy of the original database is saved in `backups/pre-tags.sqlite` for version 1 or `backups/pre-merged-tags.sqlite` for version 2. Older versions cannot open the upgraded database.
 
 ### Backups and restore
 

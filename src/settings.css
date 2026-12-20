@@ -289,29 +289,26 @@
     position: static;
   }
 }
-.type-row {
+.tag-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
   flex-wrap: wrap;
 }
-.type-row + .type-row {
+.tag-row + .tag-row {
   border-top: 1px solid var(--line);
 }
-.type-row > :is(strong, input) {
+.tag-row > input:not([type="color"]) {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
-.type-row > strong {
-  font-size: 13px;
+.tag-row > input[type="color"] {
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  cursor: pointer;
 }
-.type-row > button {
+.tag-row > button {
   font-size: 12px;
-}
-@media (max-width: 540px) {
-  .type-row > strong {
-    flex-basis: 100%;
-  }
 }

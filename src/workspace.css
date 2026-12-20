@@ -143,16 +143,22 @@ aside svg {
 .card .meta:empty + strong {
   margin-top: 0;
 }
-.card .meta .card-type {
+.card .meta .card-tag {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--tag-color) 14%, transparent);
+  font-size: 11px;
+  line-height: 1.4;
 }
-.card .meta .card-type svg {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  padding: 2px;
-  border-radius: 3px;
-  width: 15px;
-  height: 15px;
+.card-tag::before {
+  content: "";
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tag-color);
 }
 .shell .lane .icon {
   padding: 4px;
@@ -209,9 +215,6 @@ aside svg {
   }
 }
 
-.card .chip.label-chip i {
-  background: var(--label);
-}
 .scopes {
   display: flex;
   flex-wrap: wrap;
@@ -464,4 +467,19 @@ aside svg {
 .empty-archive svg {
   width: 32px;
   height: 32px;
+}
+
+.tag-search {
+  display: flex;
+  width: 100%;
+  gap: 4px;
+}
+.tag-search input {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+}
+.inspector .choices button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }

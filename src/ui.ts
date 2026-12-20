@@ -1,7 +1,7 @@
 import type { Board, Task } from "./generated";
-export type Group = "labels" | "modules";
+export type Group = "tags" | "modules";
 export type Filters = Partial<
-  Record<Group | "priority" | "lane" | "type", string>
+  Record<Group | "priority" | "lane" | "additionalTag", string>
 >;
 export type View = {
   group: string;

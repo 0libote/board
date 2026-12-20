@@ -77,7 +77,11 @@ pub fn restore(path: &Path, mut input: impl std::io::Read) -> Result<()> {
     anyhow::ensure!(integrity == "ok", "Invalid SQLite backup");
     let version: i64 = source.pragma_query_value(None, "user_version", |r| r.get(0))?;
     match version {
-        1 => anyhow::ensure!(
+        1 | 2 => {
+            super::migrate::tags(&source)?;
+            source.pragma_update(None, "user_version", 3)?;
+        }
+        3 => anyhow::ensure!(
             super::read(&source)?.projects[0].valid(),
             "Invalid Board backup"
         ),

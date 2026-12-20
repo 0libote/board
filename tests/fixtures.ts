@@ -5,9 +5,9 @@ export function task(id: number, lane: string, due = ""): Task {
     id,
     title: `Card ${id}`,
     lane,
-    type: "Task",
+
     priority: "Medium",
-    labels: ["Design"],
+    tags: ["Design"],
     module: "Website",
     notes: "",
     archived: false,
@@ -19,7 +19,7 @@ export function board(): Board {
   return {
     key: "TEST",
     name: "Test",
-    labels: ["Design"],
+    tags: ["Design"],
     modules: ["Website"],
     next: 5,
     lanes: ["Backlog", "In progress", "In review", "Done"],

@@ -10,9 +10,7 @@ import {
   doneLane,
   day,
   enabled,
-  cardTypes,
-  taskTypes,
-  withTypes,
+  tagColor,
   noun,
 } from "./model";
 import { Pin } from "lucide-react";
@@ -21,10 +19,6 @@ import {
   ArrowDown,
   ArrowUp,
   Box,
-  SquareCheck,
-  Bug,
-  Diamond,
-  Zap,
   CalendarDays,
   CircleDashed,
   CircleCheck,
@@ -35,12 +29,6 @@ import {
   OctagonAlert,
   Minus,
 } from "lucide-react";
-const types: Record<string, LucideIcon> = {
-  Task: SquareCheck,
-  Bug,
-  Feature: Diamond,
-  Improvement: Zap,
-};
 const priorities: Record<string, LucideIcon> = {
   None: Minus,
   Low: ArrowDown,
@@ -48,18 +36,6 @@ const priorities: Record<string, LucideIcon> = {
   High: ArrowUp,
   Urgent: OctagonAlert,
 };
-const colors = [
-  "#9865eb",
-  "#3595f6",
-  "#13b697",
-  "#ed9a31",
-  "#ee75af",
-  "#ef6065",
-  "#839139",
-];
-
-const labelColor = (p: Board, label: string) =>
-  p.labelColors?.[label] || colors[p.labels.indexOf(label) % colors.length];
 const dateLabel = (date: string) =>
   new Date(date + "T12:00").toLocaleDateString("en-US", {
     month: "short",
@@ -225,17 +201,18 @@ export function CardContent({
   return (
     <>
       <span className="meta">
-        {visible("Type") &&
-          taskTypes(item).map((kind) => {
-            const known = Object.hasOwn(types, kind);
-            const Type = known ? types[kind] : Diamond;
-            return (
-              <span className="card-type" key={kind} title={kind}>
-                <Type className={known ? kind : "Feature"} />
-                {!known && kind}
-              </span>
-            );
-          })}
+        {visible("Tags") &&
+          item.tags.map((tag) => (
+            <span
+              className="card-tag"
+              key={tag}
+              style={
+                { "--tag-color": tagColor(project, tag) } as React.CSSProperties
+              }
+            >
+              {tag}
+            </span>
+          ))}
         {visible("ID") && project.key + "-" + item.id}
         {item.pinned && <Pin />}
         {enabled(project, "Dependencies") && blocked(project, item) && (
@@ -260,21 +237,6 @@ export function CardContent({
             {item.priority}
           </span>
         )}
-        {visible("Labels") &&
-          item.labels.map((l) => (
-            <span
-              className="chip label-chip"
-              style={
-                {
-                  "--label": labelColor(project, l),
-                } as React.CSSProperties
-              }
-              key={l}
-            >
-              <i />
-              {l}
-            </span>
-          ))}
         {visible("Module") && item.module && (
           <span className="chip">
             <Box />
@@ -319,8 +281,17 @@ export function ItemEditor({
   close: () => void;
 }) {
   const [history, tab] = useState(false);
-  const selected = taskTypes(draft);
-  const exclusive = p.options?.exclusiveTypes ?? [];
+  const selected = draft.tags;
+  const [tagQuery, setTagQuery] = useState("");
+  const available = [...new Set([...p.tags, ...selected])];
+  const query = tagQuery.trim().toLowerCase();
+  const match = available.find((tag) => tag.toLowerCase() === query);
+  function addTag() {
+    if (!query) return;
+    const tag = match ?? tagQuery.trim();
+    if (!selected.includes(tag)) edit({ ...draft, tags: [...selected, tag] });
+    setTagQuery("");
+  }
   const dueId = React.useId();
   const [deleting, setDeleting] = useState(false);
 
@@ -456,74 +427,55 @@ export function ItemEditor({
                   </div>
                 )}
               </div>
-              {enabled(p, "Type") && (
+              {enabled(p, "Tags") && (
                 <>
-                  Card types
-                  <div className="choices" role="group" aria-label="Card types">
-                    {cardTypes(p).map((kind) => {
-                      const active = selected.includes(kind);
-                      const alone = exclusive.includes(kind);
-                      return (
-                        <button
-                          key={kind}
-                          type="button"
-                          aria-pressed={active}
-                          className={active ? "active" : ""}
-                          disabled={active && selected.length === 1}
-                          onClick={() =>
-                            edit(
-                              withTypes(
-                                draft,
-                                active
-                                  ? selected.filter((k) => k !== kind)
-                                  : alone || exclusive.includes(draft.type)
-                                    ? [kind]
-                                    : [...selected, kind],
-                              ),
-                            )
+                  Tags
+                  <div className="choices" role="group" aria-label="Tags">
+                    <div className="tag-search">
+                      <input
+                        aria-label="Find or create tag"
+                        placeholder="Find or create…"
+                        maxLength={200}
+                        value={tagQuery}
+                        onChange={(e) => setTagQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            addTag();
                           }
-                        >
-                          {active && <Check />}
-                          {kind}
-                          {alone && " (alone)"}
+                        }}
+                      />
+                      {query && !match && (
+                        <button type="button" onClick={addTag}>
+                          + Create
                         </button>
-                      );
-                    })}
-                  </div>
-                  {exclusive.length > 0 && (
-                    <small>
-                      Types marked “alone” replace other selections.
-                    </small>
-                  )}
-                </>
-              )}
-              {p.labels.length > 0 && enabled(p, "Labels") && (
-                <>
-                  Labels
-                  <div className="choices">
-                    {p.labels.map((l) => (
-                      <button
-                        key={l}
-                        type="button"
-                        aria-pressed={draft.labels.includes(l)}
-                        className={draft.labels.includes(l) ? "active" : ""}
-                        onClick={() =>
-                          edit({
-                            ...draft,
-                            labels: draft.labels.includes(l)
-                              ? draft.labels.filter((x) => x !== l)
-                              : [...draft.labels, l],
-                          })
-                        }
-                      >
-                        {draft.labels.includes(l) ? (
-                          <Check />
-                        ) : (
-                          <i style={{ background: labelColor(p, l) }} />
-                        )}
-                        {l}
-                      </button>
-                    ))}
+                      )}
+                    </div>
+                    {available
+                      .filter((tag) => tag.toLowerCase().includes(query))
+                      .map((tag) => {
+                        const active = selected.includes(tag);
+                        return (
+                          <button
+                            type="button"
+                            key={tag}
+                            aria-pressed={active}
+                            className={active ? "active" : ""}
+                            onClick={() =>
+                              edit({
+                                ...draft,
+                                tags: active
+                                  ? selected.filter((t) => t !== tag)
+                                  : [...selected, tag],
+                              })
+                            }
+                          >
+                            <i style={{ background: tagColor(p, tag) }} />
+                            {tag}
+                            {active && <Check />}
+                          </button>
+                        );
+                      })}
                   </div>
                 </>
               )}
@@ -594,4 +546,4 @@ export function ItemEditor({
     </form>
   );
 }
-export { IconButton, Select, Status, Card, types, priorities, colors };
+export { IconButton, Select, Status, Card, priorities };

@@ -70,21 +70,21 @@ export function changeGroup(
         i.module === old ? { ...i, module: name } : i,
       ),
     };
-  const labelColors = { ...p.labelColors };
-  delete labelColors[old];
+  const tagColors = { ...p.tagColors };
+  delete tagColors[old];
   if (name)
-    Object.defineProperty(labelColors, name, {
+    Object.defineProperty(tagColors, name, {
       value: color,
       enumerable: true,
       configurable: true,
     });
   return {
     ...p,
-    labels: names,
-    labelColors,
+    tags: names,
+    tagColors,
     items: p.items.map((i) => ({
       ...i,
-      labels: i.labels.flatMap((l) => (l !== old ? [l] : name ? [name] : [])),
+      tags: i.tags.flatMap((l) => (l !== old ? [l] : name ? [name] : [])),
     })),
   };
 }
@@ -117,16 +117,15 @@ export function dependents(items: Task[], id: number) {
 }
 
 export const builtinFields = [
-  "Type",
+  "Tags",
   "Priority",
   "Module",
-  "Labels",
   "Due date",
   "Dependencies",
   "Notes",
 ];
-export const defaultTypes = ["Task", "Bug", "Feature", "Improvement"];
-export const cardTypes = (p: Board) => p.options?.types || defaultTypes;
+export const defaultTags = ["Task", "Bug", "Feature", "Improvement"];
+
 export const noun = (p: Board) => p.options?.singular || "card";
 export const plural = (p: Board) => p.options?.plural || "Cards";
 export const enabled = (p: Board, k: string) => !p.options?.hidden.includes(k);
@@ -180,23 +179,41 @@ export function applyColumns(
   };
 }
 
-export const taskTypes = (item: Task) => [
-  item.type,
-  ...(item.extraTypes ?? []),
-];
-
-export function withTypes(item: Task, [type, ...rest]: string[]) {
-  return { ...item, type, extraTypes: rest.length ? rest : undefined };
-}
-
-export function validTypes(p: Board, kinds: string[]) {
+export function validTags(p: Board, tags: string[]) {
   return (
-    kinds.length > 0 &&
-    new Set(kinds).size === kinds.length &&
-    kinds.every(
-      (k) =>
-        cardTypes(p).includes(k) &&
-        (kinds.length === 1 || !p.options?.exclusiveTypes?.includes(k)),
-    )
+    new Set(tags).size === tags.length &&
+    tags.every((tag) => p.tags.includes(tag))
   );
 }
+
+const palette = [
+  "#498cf2",
+  "#ec5966",
+  "#9362e8",
+  "#0db498",
+  "#ed9a31",
+  "#ee75af",
+];
+export function tagColor(p: Board, tag: string) {
+  const colors = p.tagColors;
+  if (colors && Object.hasOwn(colors, tag)) return colors[tag]!;
+  const index = defaultTags.indexOf(tag);
+  return palette[
+    (index < 0
+      ? Array.from(tag).reduce((n, c) => n + c.charCodeAt(0), 0)
+      : index) % palette.length
+  ];
+}
+
+export const boardOptions = (p: Board): Options =>
+  p.options ?? {
+    start: p.lanes[0],
+    limits: {},
+    colors: {},
+    singular: noun(p),
+    plural: plural(p),
+    hidden: [],
+    template: "",
+    priority: "Medium",
+    fields: [],
+  };

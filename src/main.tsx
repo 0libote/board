@@ -20,8 +20,7 @@ import {
   doneLane,
   noun,
   plural,
-  cardTypes,
-  taskTypes,
+  tagColor,
   customValues,
   enabled,
 } from "./model";
@@ -51,7 +50,7 @@ import {
   Check,
 } from "lucide-react";
 
-import { IconButton, Select, ItemEditor, priorities, colors } from "./items";
+import { IconButton, Select, ItemEditor, priorities } from "./items";
 import "./features.css";
 import "./workspace.css";
 import "./controls.css";
@@ -62,7 +61,7 @@ import {
   watchWorkspace,
   type Mutation,
 } from "./api";
-const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
+const emptyFilter = { modules: "", priority: "", tags: "" };
 function App({ initial, username }: { initial: Workspace; username: string }) {
   const [data, setData] = useState(initial);
   const [p] = data.projects;
@@ -236,24 +235,26 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       lane,
       notes: enabled(p, "Notes") ? p.options?.template || "" : "",
       priority: filter.priority || p.options?.priority || "Medium",
-      type: filter.type || cardTypes(p)[0],
+      tags: [filter.tags, filter.additionalTag].filter((t): t is string => !!t),
       module: filter.modules || "",
       due: "",
-      labels: filter.labels ? [filter.labels] : [],
+
       archived: false,
     };
   }
   function update(item: Task, stay = false) {
+    const added = item.tags.filter((tag) => !p.tags.includes(tag));
     return save(
       {
         ...p,
+        tags: added.length ? [...p.tags, ...added] : p.tags,
         next: Math.max(p.next, item.id + 1),
         items:
           item.id === p.next
             ? [item, ...p.items]
             : p.items.map((i) => (i.id === item.id ? item : i)),
       },
-      { item },
+      added.length ? undefined : { item },
       stay,
     );
   }
@@ -264,11 +265,9 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       Object.entries(filter).every(
         ([k, v]) =>
           !v ||
-          (k === "type"
-            ? taskTypes(i).includes(v)
-            : k === "labels"
-              ? i.labels.includes(v)
-              : i[k === "modules" ? "module" : (k as keyof Task)] === v),
+          (k === "tags" || k === "additionalTag"
+            ? i.tags.includes(v)
+            : i[k === "modules" ? "module" : (k as keyof Task)] === v),
       ) &&
       (!normalizedQuery ||
         [
@@ -276,8 +275,8 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
           i.title,
           i.notes,
           i.module,
-          ...i.labels,
-          ...taskTypes(i),
+
+          ...i.tags,
           ...customValues(i),
         ]
           .join(" ")
@@ -327,7 +326,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
     "Board options": () => show("options"),
     "Keyboard shortcuts": () => show("help"),
     ...Object.fromEntries(
-      ["Work items", "Modules", "Labels", "Overview", "Archive"].map((name) => [
+      ["Work items", "Modules", "Tags", "Overview", "Archive"].map((name) => [
         name === "Work items" ? plural(p) : name,
         () => navigate(name),
       ]),
@@ -400,9 +399,9 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                   ))}
               </section>
             )}
-            {(["modules", "labels"] as const)
+            {(["modules", "tags"] as const)
               .filter((group) =>
-                enabled(p, group === "modules" ? "Module" : "Labels"),
+                enabled(p, group === "modules" ? "Module" : "Tags"),
               )
               .map((group) => (
                 <section key={group}>
@@ -410,7 +409,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                     <button
                       className="groupTitle"
                       onClick={() =>
-                        navigate(group === "modules" ? "Modules" : "Labels")
+                        navigate(group === "modules" ? "Modules" : "Tags")
                       }
                     >
                       {group}
@@ -436,7 +435,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                     />
                   </div>
                   {!folded.includes(group) &&
-                    p[group].map((name, index) => (
+                    p[group].map((name) => (
                       <button
                         className={filter[group] === name ? "active" : ""}
                         key={name}
@@ -451,9 +450,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                         ) : (
                           <i
                             style={{
-                              background:
-                                p.labelColors?.[name] ||
-                                colors[index % colors.length],
+                              background: tagColor(p, name),
                             }}
                           />
                         )}
@@ -679,7 +676,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 context: p.key + "-" + draft.id,
                 settings: "Board settings",
                 modules: "Add module",
-                labels: "Add label",
+                tags: "Add tag",
                 filter: "Filter " + plural(p).toLowerCase(),
                 sort: "Sort by",
                 options: "Board options",
@@ -811,12 +808,12 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 </label>
                 {Object.entries({
                   lane: p.lanes,
-                  labels: enabled(p, "Labels") ? p.labels : [],
+
                   modules: enabled(p, "Module") ? p.modules : [],
                   priority: enabled(p, "Priority")
                     ? Object.keys(priorities)
                     : [],
-                  type: enabled(p, "Type") ? cardTypes(p) : [],
+                  tags: enabled(p, "Tags") ? p.tags : [],
                 })
                   .filter(([, values]) => values.length)
                   .map(([k, values]) => (
@@ -838,14 +835,20 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 </div>
               </>
             )}
-            {(dialog === "modules" || dialog === "labels") && (
+            {(dialog === "modules" || dialog === "tags") && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const name = groupName.trim();
                   if (!name) return setError("Enter a name.");
                   const group = dialog;
-                  if (p[group].includes(name))
+                  if (
+                    group === "tags"
+                      ? p.tags.some(
+                          (t) => t.toLowerCase() === name.toLowerCase(),
+                        )
+                      : p.modules.includes(name)
+                  )
                     return setError("Name already exists.");
                   await save({ ...p, [group]: [...p[group], name] });
                 }}
@@ -855,7 +858,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                   <input
                     required
                     autoFocus
-                    maxLength={48}
+                    maxLength={dialog === "tags" ? 200 : 48}
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
                   />

@@ -20,7 +20,7 @@ fn catalog(p: &Permissions) -> Vec<Value> {
     if p.read {
         add(
             "list_cards",
-            "Get board columns, revision and up to 50 card summaries, including archived cards. Search titles and notes with query.",
+            "Get board columns, revision and up to 50 card summaries, including archived cards. Search titles, notes and tags with query.",
             json!({"offset":{"type":"integer","minimum":0},"query":{"type":"string"}}),
             vec![],
             true,
@@ -41,7 +41,8 @@ fn catalog(p: &Permissions) -> Vec<Value> {
         "notes": {"type":"string"},
         "lane": {"type":"string","description":"Exact column name"},
         "priority": {"type":"string","enum":["None","Low","Medium","High","Urgent"]},
-        "due": {"type":"string","description":"YYYY-MM-DD or empty to clear"}
+        "due": {"type":"string","description":"YYYY-MM-DD or empty to clear"},
+        "tags": {"type":"array","items":{"type":"string"},"description":"Exact tag names; empty array clears"}
     });
     if !p.read {
         if p.create {
@@ -139,6 +140,9 @@ pub(super) fn dispatch(db: &mut Connection, p: Permissions, msg: Value) -> Resul
                         Some("integer") => v.as_i64().is_none_or(|n| n < 0),
                         Some("string") => !v.is_string(),
                         Some("boolean") => !v.is_boolean(),
+                        Some("array") => v
+                            .as_array()
+                            .is_none_or(|a| a.iter().any(|e| !e.is_string())),
                         _ => true,
                     }
                 })
@@ -166,11 +170,12 @@ fn call(db: &mut Connection, name: &str, mut args: Value) -> Result<Value> {
                 q.is_empty()
                     || t.title.to_lowercase().contains(&q)
                     || t.notes.to_lowercase().contains(&q)
+                    || t.tags.iter().any(|s| s.to_lowercase().contains(&q))
             })
             .skip(offset);
-        let cards: Vec<_> = matches.by_ref().take(50).map(|t| json!({"id":t.id,"title":t.title,"lane":t.lane,"archived":t.archived,"priority":t.priority,"due":t.due})).collect();
+        let cards: Vec<_> = matches.by_ref().take(50).map(|t| json!({"id":t.id,"title":t.title,"lane":t.lane,"archived":t.archived,"priority":t.priority,"due":t.due,"tags":t.tags})).collect();
         return Ok(
-            json!({"board":board.name,"columns":board.lanes,"revision":revision,"cards":cards,"nextOffset":matches.next().map(|_|offset+50)}),
+            json!({"board":board.name,"columns":board.lanes,"tags":board.tags,"revision":revision,"cards":cards,"nextOffset":matches.next().map(|_|offset+50)}),
         );
     }
     let id = args["id"].as_i64().unwrap_or(board.next);
@@ -193,10 +198,9 @@ fn call(db: &mut Connection, name: &str, mut args: Value) -> Result<Value> {
             serde_json::to_value(item)?
         } else {
             json!({
-                "id":id, "notes":"", "module":"", "labels":[], "due":"", "archived":false,
+                "id":id, "notes":"", "module":"", "tags":[], "due":"", "archived":false,
                 "lane":options.map_or(&board.lanes[0], |o| &o.start),
-                "priority":options.map_or("None", |o| &o.priority),
-                "type":options.map_or("Task", |o| &o.types[0])
+                "priority":options.map_or("None", |o| &o.priority)
             })
         };
         let fields = args.as_object_mut().unwrap();
@@ -215,7 +219,7 @@ fn call(db: &mut Connection, name: &str, mut args: Value) -> Result<Value> {
     } else if status == 204 {
         json!({"id":id,"revision":revision+1})
     } else {
-        json!({"error":"Card change rejected. Check column, date, size and revision.","status":status})
+        json!({"error":"Card change rejected. Check column, tags, date, size and revision.","status":status})
     })
 }
 

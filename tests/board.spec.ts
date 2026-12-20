@@ -337,18 +337,29 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       return JSON.parse((await res.json()).result.content[0].text);
     };
     const { revision } = await call("list_cards");
-    const created = await call("create_card", { title: "Temporary", revision });
+    const created = await call("create_card", {
+      title: "Temporary",
+      revision,
+      tags: ["Bug"],
+    });
     expect(created.id).toBeTruthy();
     const id = created.id;
+    expect((await call("list_cards", { query: "bug" })).cards).toContainEqual(
+      expect.objectContaining({ id, tags: ["Bug"] }),
+    );
     expect(
       (await call("edit_card", { id, title: "Stale", revision })).error,
     ).toBeTruthy();
     const edited = await call("edit_card", {
       id,
       title: "Edited",
+      tags: [],
       revision: created.revision,
     });
-    expect((await call("get_card", { id })).card.title).toBe("Edited");
+    expect((await call("get_card", { id })).card).toMatchObject({
+      title: "Edited",
+      tags: [],
+    });
     expect(
       (await call("delete_card", { id, revision: edited.revision })).id,
     ).toBe(id);
@@ -367,7 +378,7 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     const preview = page.getByRole("region", { name: "Card preview" });
     const toggle = (name: string) =>
       page.getByRole("checkbox", { name, exact: true });
-    await toggle("Type").uncheck();
+    await toggle("Tags").uncheck();
     await toggle("ID").uncheck();
     await expect(preview.locator(".meta")).toBeHidden();
     await expect(preview.locator(".priority")).toHaveText("High");
@@ -390,7 +401,7 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       .selectOption("Comfortable");
     await expect(preview.locator("strong")).toHaveCSS("font-size", "14px");
     await button("Cancel").click();
-    await expect(card.locator(".card-type")).toBeVisible();
+    await expect(card.locator(".card-tag")).toHaveCount(0);
     await expect(card.locator("strong")).toHaveCSS("font-size", "13px");
     await expect(card).not.toContainText("Customer");
   });
@@ -400,10 +411,6 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(button("New card")).toHaveCSS(
       "background-color",
       "rgb(243, 243, 243)",
-    );
-    await expect(card.locator(".card-type svg")).toHaveCSS(
-      "color",
-      "rgb(178, 178, 178)",
     );
     await expect(card).toHaveCSS("background-color", "rgb(23, 23, 23)");
     await button("Board settings").click();
@@ -478,31 +485,95 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(page.locator(".shell")).toHaveCSS("--a", "#123456");
   });
 
-  await test.step("combine card types and enforce standalone types", async () => {
+  await test.step("combine, rename, recolor and clear tags", async () => {
     await button("Board settings").click();
     await button("Card fields").click();
-    const input = page.getByLabel("New card type");
+    const input = page.getByLabel("New tag");
     await input.fill("Review");
     await input.press("Enter");
-    await page.getByLabel("Use Bug alone").check();
     await button("Save changes").click();
     await card.click();
-    await button("Review").click();
-    await expect(button("Task")).toHaveAttribute("aria-pressed", "true");
-    await button("Bug (alone)").click();
-    await expect(button("Review")).toHaveAttribute("aria-pressed", "false");
-    await button("Task").click();
-    await button("Review").click();
+    const tag = (name: string) =>
+      page
+        .getByRole("group", { name: "Tags" })
+        .getByRole("button", { name, exact: true });
+    await tag("Review").click();
+    await tag("Task").click();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await button("Close").click();
     await page.reload();
-    await expect(card.locator(".card-type")).toHaveCount(2);
-    await expect(card).toContainText("Review");
+    await expect(card.locator(".card-tag")).toHaveCount(2);
+    await page.evaluate(() =>
+      localStorage.setItem(
+        "board.views",
+        JSON.stringify({
+          TASK: { filter: { type: "Task", labels: "Review" }, group: "Label" },
+        }),
+      ),
+    );
+    await page.reload();
+    await expect(page.locator(".scopes")).toContainText("Review");
+    await expect(page.locator(".scopes")).toContainText("Task");
+    await expect(card).toHaveCount(2);
+    await button("Clear all").click();
+    await button("Board options").click();
+    await page.getByLabel("Group by").selectOption("None");
+    await button("Close").click();
+    const sidebar = page.locator("aside");
+    await sidebar.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(card).toHaveCount(1);
+    await expect(page.locator(".scopes")).toContainText("Review");
+    await button("Clear all").click();
+    await button("Board options").click();
+    await page.getByLabel("Group by").selectOption("Tag");
+    await button("Close").click();
+    await expect(card).toHaveCount(2);
+    await button("Board options").click();
+    await page.getByLabel("Group by").selectOption("None");
+    await button("Close").click();
+    await sidebar.locator(".groupTitle").filter({ hasText: /tags/i }).click();
+    await button("Edit Review").click();
+    await page.getByLabel("Name", { exact: true }).fill("Feedback");
+    await button("Save").click();
+    await sidebar
+      .getByRole("button", { name: "Feedback", exact: true })
+      .click();
+    await expect(card).toContainText("Feedback");
+    await button("Clear all").click();
     await button("Board settings").click();
     await button("Card fields").click();
-    await expect(button("Remove Review")).toBeDisabled();
-    await expect(page.getByLabel("Use Review alone")).toBeDisabled();
-    await button("Cancel").click();
+    await page.getByLabel("Color for Feedback").fill("#ab1245");
+    await page
+      .locator(".tag-row")
+      .filter({ has: button("Remove Feedback") })
+      .getByRole("textbox", { name: /Tag name/ })
+      .fill("QA");
+    await button("Save changes").click();
+    await expect(card).toContainText("QA");
+    await expect(card.locator(".card-tag").filter({ hasText: "QA" })).toHaveCSS(
+      "--tag-color",
+      "#ab1245",
+    );
+    await card.click();
+    const create = page.getByLabel("Find or create tag");
+    await create.fill("Launch");
+    await create.press("Enter");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(card).toContainText("Launch");
+    await button("Board settings").click();
+    await button("Card fields").click();
+    await button("Remove Launch").click();
+    await button("Remove tag").click();
+    await button("Save changes").click();
+    await expect(card).not.toContainText("Launch");
+    await card.click();
+    await tag("QA").click();
+    await tag("Task").click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await button("Close").click();
+    await page.reload();
+    await expect(card.locator(".card-tag")).toHaveCount(0);
   });
 
   await test.step("save board settings and move and remove a card", async () => {
@@ -547,10 +618,10 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       title: "Book " + i,
       notes: "",
       lane: board.lanes[0],
-      type: "Task",
+      tags: ["Task"],
       priority: "Medium",
       module: "",
-      labels: [],
+
       due: "",
       archived: false,
     }));
