@@ -322,7 +322,7 @@ export function ItemEditor({
   }
   return (
     <form
-      className="inspector"
+      className={history ? "inspector browsing-history" : "inspector"}
       onSubmit={(e) => {
         e.preventDefault();
         if (!draft.title.trim()) return setError("Enter a title.");
@@ -370,95 +370,105 @@ export function ItemEditor({
             placeholder={noun(p) + " title"}
             {...field("title")}
           />
-          {enabled(p, "Notes") && (
-            <Notes draft={draft} edit={edit} field={field} />
-          )}
-          {p.items.some((i) => i.id !== draft.id) &&
-            enabled(p, "Dependencies") && (
-              <Dependencies p={p} draft={draft} edit={edit} />
-            )}
-
-          <div className="properties">
-            {choice("Status", "lane", p.lanes)}
-            {enabled(p, "Priority") &&
-              choice("Priority", "priority", Object.keys(priorities))}
-            {enabled(p, "Type") && choice("Type", "type", cardTypes(p))}
-            {p.modules.length > 0 &&
-              enabled(p, "Module") &&
-              choice("Module", "module", p.modules, "No module")}
-            {p.options?.fields.map((f) => {
-              const value = draft.values?.[f.id] || "";
-              const checkbox = f.kind === "Checkbox";
-              return (
-                <label key={f.id} className={checkbox ? "tick" : ""}>
-                  {f.name}
-                  <input
-                    placeholder={checkbox ? undefined : "Add value"}
-                    type={f.kind.toLowerCase()}
-                    maxLength={500}
-                    step={f.kind === "Number" ? "any" : undefined}
-                    {...(checkbox ? { checked: !!value } : { value })}
-                    onChange={(e) => {
-                      const next = checkbox
-                        ? e.target.checked
-                          ? "yes"
-                          : ""
-                        : e.target.value;
-                      const values = { ...draft.values, [f.id]: next };
-                      if (!next) delete values[f.id];
-                      edit({ ...draft, values });
-                    }}
-                  />
-                </label>
-              );
-            })}
-            {enabled(p, "Due date") && (
-              <div className="due-field">
-                <label htmlFor={dueId}>Due date</label>
-                <div>
-                  <input id={dueId} type="date" {...field("due")} />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      edit({ ...draft, due: draft.due ? "" : day() })
-                    }
-                  >
-                    {draft.due ? "Clear" : "Today"}
-                  </button>
-                </div>
+          <div className="item-body">
+            <div className="item-content">
+              {enabled(p, "Notes") && (
+                <Notes
+                  existing={existing}
+                  draft={draft}
+                  edit={edit}
+                  field={field}
+                />
+              )}
+              {p.items.some((i) => i.id !== draft.id) &&
+                enabled(p, "Dependencies") && (
+                  <Dependencies p={p} draft={draft} edit={edit} />
+                )}
+            </div>
+            <div className="item-fields">
+              <div className="properties">
+                {choice("Status", "lane", p.lanes)}
+                {enabled(p, "Priority") &&
+                  choice("Priority", "priority", Object.keys(priorities))}
+                {enabled(p, "Type") && choice("Type", "type", cardTypes(p))}
+                {p.modules.length > 0 &&
+                  enabled(p, "Module") &&
+                  choice("Module", "module", p.modules, "No module")}
+                {p.options?.fields.map((f) => {
+                  const value = draft.values?.[f.id] || "";
+                  const checkbox = f.kind === "Checkbox";
+                  return (
+                    <label key={f.id} className={checkbox ? "tick" : ""}>
+                      {f.name}
+                      <input
+                        placeholder={checkbox ? undefined : "Add value"}
+                        type={f.kind.toLowerCase()}
+                        maxLength={500}
+                        step={f.kind === "Number" ? "any" : undefined}
+                        {...(checkbox ? { checked: !!value } : { value })}
+                        onChange={(e) => {
+                          const next = checkbox
+                            ? e.target.checked
+                              ? "yes"
+                              : ""
+                            : e.target.value;
+                          const values = { ...draft.values, [f.id]: next };
+                          if (!next) delete values[f.id];
+                          edit({ ...draft, values });
+                        }}
+                      />
+                    </label>
+                  );
+                })}
+                {enabled(p, "Due date") && (
+                  <div className="due-field">
+                    <label htmlFor={dueId}>Due date</label>
+                    <div>
+                      <input id={dueId} type="date" {...field("due")} />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit({ ...draft, due: draft.due ? "" : day() })
+                        }
+                      >
+                        {draft.due ? "Clear" : "Today"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+              {p.labels.length > 0 && enabled(p, "Labels") && (
+                <>
+                  Labels
+                  <div className="choices">
+                    {p.labels.map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        aria-pressed={draft.labels.includes(l)}
+                        className={draft.labels.includes(l) ? "active" : ""}
+                        onClick={() =>
+                          edit({
+                            ...draft,
+                            labels: draft.labels.includes(l)
+                              ? draft.labels.filter((x) => x !== l)
+                              : [...draft.labels, l],
+                          })
+                        }
+                      >
+                        {draft.labels.includes(l) ? (
+                          <Check />
+                        ) : (
+                          <i style={{ background: labelColor(p, l) }} />
+                        )}
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          {p.labels.length > 0 && enabled(p, "Labels") && (
-            <>
-              Labels
-              <div className="choices">
-                {p.labels.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    aria-pressed={draft.labels.includes(l)}
-                    className={draft.labels.includes(l) ? "active" : ""}
-                    onClick={() =>
-                      edit({
-                        ...draft,
-                        labels: draft.labels.includes(l)
-                          ? draft.labels.filter((x) => x !== l)
-                          : [...draft.labels, l],
-                      })
-                    }
-                  >
-                    {draft.labels.includes(l) ? (
-                      <Check />
-                    ) : (
-                      <i style={{ background: labelColor(p, l) }} />
-                    )}
-                    {l}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
           <div className="actions editor-actions">
             <button
               type="button"

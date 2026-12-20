@@ -615,10 +615,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       </main>
       {(dialog || error) && (
         <div
-          className={
-            "overlay " +
-            (dialog === "item" ? "drawer" : anchor ? "floating" : "")
-          }
+          className={anchor ? "overlay floating" : "overlay"}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}

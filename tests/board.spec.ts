@@ -24,7 +24,7 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("New card").click();
     await title.fill("Read a book");
     await page.getByRole("textbox", { name: "Notes" }).fill("## Chapter one");
-    await button("Preview").click();
+    await button("View").click();
     await expect(
       page.getByRole("heading", { name: "Chapter one" }),
     ).toBeVisible();
@@ -35,6 +35,41 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     expect((await created).status()).toBe(204);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(card).toContainText("Read a book");
+  });
+
+  await test.step("the card editor is centered on desktop and full screen on mobile", async () => {
+    await card.click();
+    const dialog = page.getByRole("dialog");
+    await expect(button("View")).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      dialog.getByRole("heading", { name: "Chapter one" }),
+    ).toBeVisible();
+    await button("Edit").click();
+    const desktop = page.viewportSize()!;
+    for (const size of [desktop, { width: 375, height: 667 }]) {
+      await page.setViewportSize(size);
+      await expect(dialog).toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+      const notes = (await dialog.getByLabel("Notes").boundingBox())!;
+      const status = (await dialog.getByLabel("Status").boundingBox())!;
+      if (size === desktop) {
+        expect(box.x).toBeGreaterThan(0);
+        expect(box.y).toBeGreaterThan(0);
+        expect(Math.abs(box.x * 2 + box.width - size.width)).toBeLessThan(1);
+        expect(Math.abs(box.y * 2 + box.height - size.height)).toBeLessThan(1);
+        expect(status.x).toBeGreaterThan(notes.x + notes.width);
+      } else {
+        expect(box).toEqual({ x: 0, y: 0, ...size });
+        await expect(dialog).toHaveCSS("border-radius", "0px");
+        expect(status.y).toBeGreaterThan(notes.y + notes.height);
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await page.setViewportSize(desktop);
   });
 
   await test.step("save only the edited task and inspect history after reload", async () => {
@@ -55,6 +90,36 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await card.click();
     await button("History").click();
     await expect(page.getByText("Read a book → Read two books")).toBeVisible();
+    const history = page.locator(".history");
+    await expect(history.locator("section").first()).toContainText("Title");
+    await page.getByLabel("History order").selectOption("oldest");
+    await expect(history.locator("section").first()).toContainText("Created");
+    await page.getByLabel("Filter history by field").selectOption("title");
+    await expect(history.locator("section")).toHaveCount(1);
+    await expect(button("Restore title")).toBeVisible();
+    await button("Close").click();
+  });
+
+  await test.step("compare and restore an autosaved note", async () => {
+    await card.click();
+    await button("Edit").click();
+    const saved = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/tasks/1") && r.request().method() === "PATCH",
+    );
+    await page.getByRole("textbox", { name: "Notes" }).fill("## Chapter two");
+    expect((await saved).status()).toBe(204);
+    await button("History").click();
+    await page.getByLabel("Filter history by field").selectOption("notes");
+    await page.locator(".history summary").click();
+    await expect(page.locator(".history p")).toHaveText([
+      "## Chapter one",
+      "## Chapter two",
+    ]);
+    await button("Restore notes").click();
+    await expect(
+      page.getByRole("heading", { name: "Chapter one" }),
+    ).toBeVisible();
     await button("Close").click();
   });
 

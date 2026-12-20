@@ -10,28 +10,31 @@ export function Notes({
   draft,
   edit,
   field,
-}: Editor<Task> & { field: InputField }) {
-  const [preview, set] = useState(false);
+  existing,
+}: Editor<Task> & { field: InputField; existing: boolean }) {
+  const [preview, set] = useState(existing);
   return (
     <div className="notes">
       <div className="actions">
         <button
           type="button"
-          className={!preview ? "active" : ""}
-          onClick={() => set(false)}
-        >
-          Notes
-        </button>
-        <button
-          type="button"
+          aria-pressed={preview}
           className={preview ? "active" : ""}
           onClick={() => set(true)}
         >
-          Preview
+          View
+        </button>
+        <button
+          type="button"
+          aria-pressed={!preview}
+          className={!preview ? "active" : ""}
+          onClick={() => set(false)}
+        >
+          Edit
         </button>
       </div>
       {preview ? (
-        <React.Suspense fallback="Loading preview…">
+        <React.Suspense fallback="Loading notes…">
           <Preview draft={draft} edit={edit} />
         </React.Suspense>
       ) : (
@@ -101,6 +104,23 @@ function valid(p: Board, k: string, v: ChangeValue, id: number) {
     );
   return !["created", "completed"].includes(k);
 }
+function fieldName(key: string) {
+  switch (key) {
+    case "lane":
+      return "Status";
+    case "blockedBy":
+      return "Blocked by";
+    case "due":
+      return "Due date";
+    case "values":
+      return "Custom fields";
+    default:
+      return key[0].toUpperCase() + key.slice(1);
+  }
+}
+const historyDate = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+const historyTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
+
 export function History({
   p,
   draft,
@@ -122,6 +142,8 @@ export function History({
               v,
           )
           .join(", ") || "None";
+  const [field, setField] = useState("");
+  const [order, setOrder] = useState("newest");
   const [events, set] = useState<EventRow[] | false | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load this item's change log from SQLite.
   useEffect(() => {
@@ -129,7 +151,10 @@ export function History({
     fetch("/api/history/" + p.key + "/" + draft.id, {
       signal: controller.signal,
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
       .then(set)
       .catch(() => {
         if (!controller.signal.aborted) set(false);
@@ -140,38 +165,96 @@ export function History({
     return (
       <p>{events === null ? "Loading history…" : "Unable to load history."}</p>
     );
+  if (!events.length) return <p>No recorded changes yet.</p>;
+  const fields = new Set(
+    events.flatMap((event) => event.changes.map(([key]) => key)),
+  );
+  const rows = events.flatMap(({ at, changes }, index) => {
+    const date = new Date(at);
+    const visible = changes.filter(([key]) => !field || key === field);
+    return visible.length
+      ? [
+          {
+            at,
+            index,
+            day: historyDate.format(date),
+            time: historyTime.format(date),
+            changes: visible,
+          },
+        ]
+      : [];
+  });
+  if (order === "oldest") rows.reverse();
   return (
-    <div className="history">
-      {!events.length && "No recorded changes yet."}
-      {events.map(({ at, changes }, j) => (
-        <section key={j}>
-          <small>{new Date(at).toLocaleString()}</small>
-          {changes.map(([k, from, to]) => (
-            <div key={k}>
-              <b>
-                {k === "blockedBy"
-                  ? "Blocked by"
-                  : k === "values"
-                    ? "Custom fields"
-                    : k}
-              </b>
-              <p>
-                {from !== null && value(k, from) + " → "}
-                {value(k, to)}
-              </p>
-              {valid(p, k, from, draft.id) && (
-                <button
-                  type="button"
-                  onClick={() => restore({ ...draft, [k]: from })}
-                >
-                  Restore {k}
-                </button>
-              )}
-            </div>
+    <>
+      <div className="history-controls">
+        <select
+          aria-label="Filter history by field"
+          value={field}
+          onChange={(e) => setField(e.target.value)}
+        >
+          <option value="">All fields</option>
+          {Array.from(fields).map((key) => (
+            <option key={key} value={key}>
+              {fieldName(key)}
+            </option>
           ))}
-        </section>
-      ))}
-    </div>
+        </select>
+        <select
+          aria-label="History order"
+          value={order}
+          onChange={(e) => setOrder(e.target.value)}
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </div>
+      <div className="history" key={field + order}>
+        {rows.map(({ at, index, day, time, changes }, i) => (
+          <React.Fragment key={index}>
+            {day !== rows[i - 1]?.day && <h3>{day}</h3>}
+            <section>
+              <time dateTime={at}>{time}</time>
+              <div>
+                {changes.map(([k, from, to]) => (
+                  <div className="history-change" key={k}>
+                    <div>
+                      {k === "notes" ? (
+                        <details>
+                          <summary>
+                            Notes <span>{value(k, to)}</span>
+                          </summary>
+                          Before
+                          <p>{value(k, from)}</p>
+                          After
+                          <p>{value(k, to)}</p>
+                        </details>
+                      ) : (
+                        <>
+                          <b>{fieldName(k)}</b>
+                          <p>
+                            {from !== null && value(k, from) + " → "}
+                            {value(k, to)}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                    {valid(p, k, from, draft.id) && (
+                      <button
+                        type="button"
+                        onClick={() => restore({ ...draft, [k]: from })}
+                      >
+                        Restore {fieldName(k).toLowerCase()}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          </React.Fragment>
+        ))}
+      </div>
+    </>
   );
 }
 export function Dependencies({ p, draft, edit }: Editor<Task> & { p: Board }) {

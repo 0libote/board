@@ -247,19 +247,27 @@ aside svg {
 .floating [data-panel="sort"] button {
   justify-content: space-between;
 }
-.drawer .modal {
-  border-radius: 0;
+.modal[data-panel="item"] {
+  width: min(1080px, 92vw);
+  height: min(680px, 86dvh);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px #0004;
   padding: 0;
   gap: 0;
 }
-.drawer .modal > header {
+.modal[data-panel="item"] > header {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
   padding: 16px 22px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
   color: var(--muted);
 }
 .inspector {
-  padding: 16px 24px 0;
+  padding: 22px 28px 0;
   flex: 1;
   gap: 18px;
   font-size: 13px;
@@ -272,7 +280,7 @@ aside svg {
   gap: 4px;
 }
 .shell .inspector > input {
-  font-size: 21px;
+  font-size: clamp(21px, 2.5vw, 32px);
   border: none;
   padding: 4px 0;
   font-weight: 660;
@@ -280,8 +288,38 @@ aside svg {
 }
 .inspector textarea {
   line-height: 1.55;
-  min-height: 116px;
+  margin-top: 8px;
+  min-height: clamp(160px, 36dvh, 340px);
   font-size: 14px;
+}
+.item-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 32%);
+  gap: 36px;
+}
+.item-content,
+.item-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.item-content:empty {
+  display: none;
+}
+.item-content:empty + .item-fields {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+@media (max-width: 860px) {
+  .item-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .inspector textarea {
+    min-height: 24dvh;
+  }
 }
 .inspector .properties {
   display: grid;
@@ -372,8 +410,16 @@ aside svg {
   .floating .modal {
     right: 3vw;
   }
+  .modal[data-panel="item"] {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
   .inspector {
-    padding-inline: 16px;
+    padding: 16px 16px 0;
   }
 }
 .first-use,
