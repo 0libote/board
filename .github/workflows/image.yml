@@ -111,8 +111,8 @@ jobs:
             "revision": 0,
             "item": {
               "id": 1, "title": "Recovery check", "lane": "Backlog",
-              "type": "Task", "priority": "Medium", "archived": false,
-              "labels": [], "module": "", "due": "", "notes": ""
+              "tags": ["Task"], "priority": "Medium", "archived": false,
+              "module": "", "due": "", "notes": ""
             }
           }' "$api/tasks"
           docker exec board /board --backup > "$RUNNER_TEMP/board.sqlite"
@@ -121,7 +121,7 @@ jobs:
           docker run --rm -i -v board-restore:/data "$IMAGE" --restore < "$RUNNER_TEMP/board.sqlite"
           docker run -d --name restored -v board-restore:/data -p 127.0.0.1:8080:8080 "$IMAGE"
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/health
-          curl -fsS -b cookies "$api/tasks/1" | jq -e '.title == "Recovery check"'
+          curl -fsS -b cookies "$api/tasks/1" | jq -e '.title == "Recovery check" and .tags == ["Task"]'
           curl -fsS -b cookies "$api/history/TASK/1" | jq -e '.[0].changes == [["created", null, "Recovery check"]]'
       - name: Container logs on failure
         if: failure()
