@@ -11,6 +11,7 @@ export type View = {
   sort: string;
   filter: Filters;
   hideDone?: boolean;
+  openAfterQuickAdd?: boolean;
 };
 export type DisplayProps = {
   view: View;

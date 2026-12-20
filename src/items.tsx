@@ -253,6 +253,7 @@ export function ItemEditor({
   draft,
   edit,
   existing,
+  editNotes,
   field,
   setError,
   update,
@@ -263,6 +264,7 @@ export function ItemEditor({
 }: Editor<Task> & {
   p: Board;
   existing: boolean;
+  editNotes: boolean;
   field: InputField;
   setError: (e: string) => void;
   update: Update;
@@ -356,7 +358,7 @@ export function ItemEditor({
             <div className="item-content">
               {enabled(p, "Notes") && (
                 <Notes
-                  existing={existing}
+                  previewInitially={existing && !editNotes}
                   draft={draft}
                   edit={edit}
                   field={field}

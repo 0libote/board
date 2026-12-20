@@ -76,6 +76,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
   }
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [editNotes, setEditNotes] = useState(false);
   const [draft, edit] = useState<Task>(() => make());
   const [settingsDraft, editSettings] = useState(p);
   const [groupName, setGroupName] = useState("");
@@ -214,7 +215,8 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       setBusy(false);
     }
   }
-  function open(item: Task) {
+  function open(item: Task, editNotes = false) {
+    setEditNotes(editNotes);
     edit(item);
     show("item");
   }
@@ -694,6 +696,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 draft={draft}
                 edit={edit}
                 existing={existing}
+                editNotes={editNotes}
                 field={field}
                 setError={setError}
                 dirty={dirty}

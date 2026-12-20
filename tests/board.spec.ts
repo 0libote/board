@@ -608,6 +608,27 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toHaveCount(0);
     expect((await api.get("/api/tasks/1")).status()).toBe(404);
   });
+  await test.step("quick add opens the editor only when enabled", async () => {
+    const quickAdd = async (name: string) => {
+      await page.locator("article .add").first().click();
+      const input = page.getByLabel("Quick title");
+      await input.fill(name);
+      await input.press("Enter");
+      await expect(input).toHaveCount(0);
+    };
+    await quickAdd("First entry");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await button("Board settings").click();
+    await button("My view").click();
+    await page.getByLabel("Open editor after quick add").check();
+    await button("Save changes").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await quickAdd("Second entry");
+    await expect(title).toHaveValue("Second entry");
+    await expect(button("Edit")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+  });
   await test.step("scroll a virtualized column to its last card", async () => {
     const state: Workspace = await (await api.get("/api/workspace")).json();
     const board = state.projects[0];

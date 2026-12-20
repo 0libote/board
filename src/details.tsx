@@ -9,9 +9,9 @@ export function Notes({
   draft,
   edit,
   field,
-  existing,
-}: Editor<Task> & { field: InputField; existing: boolean }) {
-  const [preview, set] = useState(existing);
+  previewInitially,
+}: Editor<Task> & { field: InputField; previewInitially: boolean }) {
+  const [preview, set] = useState(previewInitially);
   return (
     <div className="notes">
       <div className="actions">

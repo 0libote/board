@@ -74,6 +74,14 @@ export function Display({ view, change }: DisplayProps) {
         />
         Hide completed column
       </label>
+      <label className="tick">
+        <input
+          type="checkbox"
+          checked={!!view.openAfterQuickAdd}
+          onChange={(e) => change({ openAfterQuickAdd: e.target.checked })}
+        />
+        Open editor after quick add
+      </label>
       <div>Show on cards</div>
       <div className="choices">
         {["ID", "Tags", "Priority", "Due date", "Module"].map((name) => (
@@ -96,7 +104,13 @@ export function Display({ view, change }: DisplayProps) {
       <button
         type="button"
         onClick={() =>
-          change({ collapsed: [], fields: [], group: "None", hideDone: false })
+          change({
+            collapsed: [],
+            fields: [],
+            group: "None",
+            hideDone: false,
+            openAfterQuickAdd: false,
+          })
         }
       >
         Reset display
@@ -172,7 +186,7 @@ export function Board({
   p: Project;
   shown: Task[];
   archive: boolean;
-  open: (item: Task) => void;
+  open: (item: Task, editNotes?: boolean) => void;
   make: (lane: string) => Task;
   update: Update;
   save: Save;
@@ -370,11 +384,12 @@ export function Board({
                           const title = String(
                             new FormData(e.currentTarget).get("title"),
                           ).trim();
-                          if (
-                            title &&
-                            (await update({ ...assign(make(lane), g), title }))
-                          )
+                          if (!title) return;
+                          const item = { ...assign(make(lane), g), title };
+                          if (await update(item)) {
                             start(null);
+                            if (view.openAfterQuickAdd) open(item, true);
+                          }
                         }}
                       >
                         <input
