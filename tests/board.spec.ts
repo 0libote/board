@@ -79,12 +79,24 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       (r) =>
         r.url().endsWith("/api/tasks/1") && r.request().method() === "PATCH",
     );
+    const viewer = await page.context().newPage();
+    await viewer.goto("/");
+    const remoteCard = viewer.locator("button.card");
+    await remoteCard.click();
+    const remoteTitle = viewer.getByRole("textbox", {
+      name: "Title",
+      exact: true,
+    });
+    await expect(remoteTitle).toHaveValue("Read a book");
     await title.fill("Read two books");
     const response = await saved;
     expect(response.status()).toBe(204);
     const body = response.request().postDataJSON();
     expect(Object.keys(body).sort()).toEqual(["item", "revision"]);
     expect(body.item.title).toBe("Read two books");
+    await expect(remoteTitle).toHaveValue("Read two books", { timeout: 10000 });
+    await expect(remoteCard).toContainText("Read two books");
+    await viewer.close();
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
     await page.reload();
     await expect(card).toContainText("Read two books");
@@ -129,8 +141,6 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       await api.get("/api/workspace")
     ).json();
     const item = { ...projects[0].items[0], title: "Changed elsewhere" };
-    const other = await api.patch("/api/tasks/1", { data: { revision, item } });
-    expect(other.status()).toBe(204);
     const pending = Promise.withResolvers<void>();
     await page.route(
       "**/api/tasks/1",
@@ -143,6 +153,10 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     try {
       await card.press("Control+Enter");
       await expect(card).toHaveAttribute("data-complete", "true");
+      const other = await api.patch("/api/tasks/1", {
+        data: { revision, item },
+      });
+      expect(other.status()).toBe(204);
     } finally {
       pending.resolve();
     }
@@ -464,6 +478,33 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(page.locator(".shell")).toHaveCSS("--a", "#123456");
   });
 
+  await test.step("combine card types and enforce standalone types", async () => {
+    await button("Board settings").click();
+    await button("Card fields").click();
+    const input = page.getByLabel("New card type");
+    await input.fill("Review");
+    await input.press("Enter");
+    await page.getByLabel("Use Bug alone").check();
+    await button("Save changes").click();
+    await card.click();
+    await button("Review").click();
+    await expect(button("Task")).toHaveAttribute("aria-pressed", "true");
+    await button("Bug (alone)").click();
+    await expect(button("Review")).toHaveAttribute("aria-pressed", "false");
+    await button("Task").click();
+    await button("Review").click();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await button("Close").click();
+    await page.reload();
+    await expect(card.locator(".card-type")).toHaveCount(2);
+    await expect(card).toContainText("Review");
+    await button("Board settings").click();
+    await button("Card fields").click();
+    await expect(button("Remove Review")).toBeDisabled();
+    await expect(page.getByLabel("Use Review alone")).toBeDisabled();
+    await button("Cancel").click();
+  });
+
   await test.step("save board settings and move and remove a card", async () => {
     await button("Board settings").click();
     await page.getByLabel("Board name").fill("Reading");
@@ -555,5 +596,28 @@ test("cross-site session discovery leaves private data and writes blocked", asyn
   expect((await request.get("/api/workspace", { headers })).status()).toBe(403);
   expect(
     (await request.post("/api/logout", { headers, data: {} })).status(),
+  ).toBe(403);
+});
+
+test("live socket upgrades need a session and the request's own origin", async ({
+  request,
+  baseURL,
+}) => {
+  const headers = {
+    Connection: "Upgrade",
+    Upgrade: "websocket",
+    "Sec-WebSocket-Version": "13",
+    "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+    Origin: new URL(baseURL!).origin,
+  };
+  expect((await request.get("/api/workspace/live", { headers })).status()).toBe(
+    401,
+  );
+  expect(
+    (
+      await request.get("/api/workspace/live", {
+        headers: { ...headers, Origin: "https://attacker.example" },
+      })
+    ).status(),
   ).toBe(403);
 });

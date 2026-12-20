@@ -1,9 +1,15 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { persist, type Mutation } from "../src/api";
+import {
+  persist,
+  loadWorkspace,
+  watchWorkspace,
+  type Mutation,
+} from "../src/api";
 import { board, task } from "./fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function request(mutation?: Mutation) {
@@ -56,4 +62,58 @@ test("board-wide edits send the new project with the previous revision", async (
     path: "/api/workspace",
     body: { revision: 7, projects: [{ ...board(), name: "Edited" }] },
   });
+});
+
+test("the live connection reconnects and ignores messages from closed sockets", async () => {
+  vi.useFakeTimers();
+  const tab = Object.assign(new EventTarget(), { hidden: false });
+  vi.stubGlobal("document", tab);
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { setTimeout }));
+  class Socket {
+    onmessage?: (event: MessageEvent) => void;
+    onclose?: () => void;
+    constructor() {
+      sockets.push(this);
+    }
+    close() {}
+  }
+  const sockets: Socket[] = [];
+  vi.stubGlobal("WebSocket", Socket);
+  const receive = vi.fn();
+  const stop = watchWorkspace(receive);
+  sockets[0].onmessage!(new MessageEvent("message", { data: "7" }));
+  expect(receive).toHaveBeenCalledWith(7);
+  sockets[0].onclose!();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(sockets).toHaveLength(2);
+  tab.hidden = true;
+  tab.dispatchEvent(new Event("visibilitychange"));
+  sockets[1].onmessage!(new MessageEvent("message", { data: "8" }));
+  expect(receive).toHaveBeenCalledOnce();
+  tab.hidden = false;
+  tab.dispatchEvent(new Event("visibilitychange"));
+  expect(sockets).toHaveLength(3);
+  stop();
+  sockets[2].onclose!();
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(sockets).toHaveLength(3);
+});
+
+test("failed snapshot downloads retry and cleanup ignores late responses", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", { setTimeout });
+  const late = Promise.withResolvers<Response>();
+  const send = vi
+    .fn<typeof fetch>()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockReturnValueOnce(late.promise);
+  vi.stubGlobal("fetch", send);
+  const receive = vi.fn();
+  const stop = loadWorkspace(receive);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(send).toHaveBeenCalledTimes(2);
+  stop();
+  late.resolve(Response.json({ revision: 8, projects: [board()] }));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(receive).not.toHaveBeenCalled();
 });

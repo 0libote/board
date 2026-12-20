@@ -42,7 +42,7 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 - Each installation has one board. Rename it in **Board settings** and use modules and labels to organise work.
 - Drag cards between columns or open an item and change its status. Manual drag resets sorting. Add columns from the board menu and rename them from each column menu.
 - Add modules and labels with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
-- Reload to see changes made on another device. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
+- Visible boards receive revision updates over WebSocket and catch up when reopened or reconnected. Reverse proxies must forward WebSocket upgrades at `/api/workspace/live`, preserve the Host header and set X-Forwarded-Proto for HTTPS. Updates pause during saves, unsaved edits, card creation and settings changes. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
 ### Connect an assistant with MCP
 
@@ -103,6 +103,8 @@ The first Rust startup saves `backups/pre-rust.sqlite` before migrating the old 
 Older multi-project installations merge into the first active non-demo board. The migration remaps task IDs, dependencies and history, preserves archived work and skips an untouched Product Studio demo when another active board exists.
 
 **Rolling back to Node requires the original database.** Stop the Rust service, use the Rust restore command below with `board-node.sqlite`, then switch to the previous image before starting Board. Edits made after that snapshot will be absent from the old board.
+
+Before switching to a version that supports only one type per card, back up the database. Saving in that version can discard additional card types and “Use alone” rules.
 
 ### Backups and restore
 

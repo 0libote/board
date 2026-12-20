@@ -11,6 +11,8 @@ import {
   day,
   enabled,
   cardTypes,
+  taskTypes,
+  withTypes,
   noun,
 } from "./model";
 import { Pin } from "lucide-react";
@@ -219,21 +221,21 @@ export function CardContent({
 }) {
   const visible = (name: string) =>
     enabled(project, name) && !view.fields.includes(name);
-  const Type = Object.hasOwn(types, item.type) ? types[item.type] : Diamond,
-    Priority = priorities[item.priority];
+  const Priority = priorities[item.priority];
   return (
     <>
       <span className="meta">
-        {visible("Type") && (
-          <span className="card-type" title={item.type}>
-            <Type
-              className={
-                Object.hasOwn(types, item.type) ? item.type : "Feature"
-              }
-            />
-            {!Object.hasOwn(types, item.type) && item.type}
-          </span>
-        )}
+        {visible("Type") &&
+          taskTypes(item).map((kind) => {
+            const known = Object.hasOwn(types, kind);
+            const Type = known ? types[kind] : Diamond;
+            return (
+              <span className="card-type" key={kind} title={kind}>
+                <Type className={known ? kind : "Feature"} />
+                {!known && kind}
+              </span>
+            );
+          })}
         {visible("ID") && project.key + "-" + item.id}
         {item.pinned && <Pin />}
         {enabled(project, "Dependencies") && blocked(project, item) && (
@@ -317,12 +319,14 @@ export function ItemEditor({
   close: () => void;
 }) {
   const [history, tab] = useState(false);
+  const selected = taskTypes(draft);
+  const exclusive = p.options?.exclusiveTypes ?? [];
   const dueId = React.useId();
   const [deleting, setDeleting] = useState(false);
 
   function choice(
     label: string,
-    name: "type" | "lane" | "priority" | "module",
+    name: "lane" | "priority" | "module",
     options: string[],
     empty?: string,
   ) {
@@ -406,7 +410,6 @@ export function ItemEditor({
                 {choice("Status", "lane", p.lanes)}
                 {enabled(p, "Priority") &&
                   choice("Priority", "priority", Object.keys(priorities))}
-                {enabled(p, "Type") && choice("Type", "type", cardTypes(p))}
                 {p.modules.length > 0 &&
                   enabled(p, "Module") &&
                   choice("Module", "module", p.modules, "No module")}
@@ -453,6 +456,47 @@ export function ItemEditor({
                   </div>
                 )}
               </div>
+              {enabled(p, "Type") && (
+                <>
+                  Card types
+                  <div className="choices" role="group" aria-label="Card types">
+                    {cardTypes(p).map((kind) => {
+                      const active = selected.includes(kind);
+                      const alone = exclusive.includes(kind);
+                      return (
+                        <button
+                          key={kind}
+                          type="button"
+                          aria-pressed={active}
+                          className={active ? "active" : ""}
+                          disabled={active && selected.length === 1}
+                          onClick={() =>
+                            edit(
+                              withTypes(
+                                draft,
+                                active
+                                  ? selected.filter((k) => k !== kind)
+                                  : alone || exclusive.includes(draft.type)
+                                    ? [kind]
+                                    : [...selected, kind],
+                              ),
+                            )
+                          }
+                        >
+                          {active && <Check />}
+                          {kind}
+                          {alone && " (alone)"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {exclusive.length > 0 && (
+                    <small>
+                      Types marked “alone” replace other selections.
+                    </small>
+                  )}
+                </>
+              )}
               {p.labels.length > 0 && enabled(p, "Labels") && (
                 <>
                   Labels

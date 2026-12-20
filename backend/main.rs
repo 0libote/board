@@ -1,5 +1,6 @@
 mod assets;
 mod auth;
+mod live;
 mod mcp;
 mod model;
 mod store;
@@ -261,10 +262,12 @@ async fn main() -> anyhow::Result<()> {
         None => {}
     }
     let db = store::open(&path)?;
+    let live = live::routes(&db);
     let integrations = mcp::routes(&db)?;
     let configured = auth::status(&db, "")?["setup"] == false;
     let db = Arc::new(Mutex::new(db));
     let app = Router::new()
+        .merge(live)
         .merge(integrations)
         .route("/health", get(|| async { "ok" }))
         .route("/api/session", get(session))

@@ -35,6 +35,7 @@ import {
   doneLane,
   progressLane,
   cardTypes,
+  taskTypes,
   builtinFields,
   noun,
   plural,
@@ -223,7 +224,7 @@ export function SettingsPanel({
   const [roles, setRoles] = useState(() => rolesFor(p));
   const [local, localEdit] = useState(view);
   const [preview, selectPreview] = useState(0);
-  const [typeText, types] = useState(cardTypes(p).join(", "));
+  const [newType, setNewType] = useState("");
   const [error, warn] = useState("");
   const options: Options = draft.options || {
     start: p.lanes[0],
@@ -239,6 +240,21 @@ export function SettingsPanel({
   };
   const patch = (values: Partial<Options>) =>
     edit({ ...draft, options: { ...options, ...values } });
+  const kinds = options.types;
+  const exclusive = options.exclusiveTypes ?? [];
+  const usedTypes = new Set(p.items.flatMap(taskTypes));
+  const combined = new Set(
+    p.items.filter((i) => i.extraTypes?.length).flatMap(taskTypes),
+  );
+  function addType() {
+    const name = newType.trim();
+    if (!name) return;
+    if (kinds.some((k) => k.toLowerCase() === name.toLowerCase()))
+      return fail("Card fields", "That card type already exists.");
+    patch({ types: [...kinds, name] });
+    setNewType("");
+    warn("");
+  }
   function preset([title, , singular, plural, lanes, kinds]: Preset) {
     const next = {
       ...draft,
@@ -250,12 +266,16 @@ export function SettingsPanel({
         singular,
         plural,
         start: lanes[0],
+        types: [...new Set([...kinds, ...usedTypes])],
+        exclusiveTypes: exclusive.filter(
+          (k) => kinds.includes(k) || usedTypes.has(k),
+        ),
         colors: {},
         limits: {},
       },
     };
     edit(next);
-    types([...new Set([...kinds, ...p.items.map((i) => i.type)])].join(", "));
+    setNewType("");
     setMapping(layoutMapping(p, initialColumns(next)));
     setColumns(initialColumns(next));
     setRoles(rolesFor(next));
@@ -289,10 +309,11 @@ export function SettingsPanel({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const kinds = typeText
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
+    if (newType.trim())
+      return fail(
+        "Card fields",
+        "Add the new card type or clear its name before saving.",
+      );
     const name = draft.name.trim();
     if (!name || !options.singular.trim() || !options.plural.trim())
       return fail("General", "Give your board and cards a name.");
@@ -330,9 +351,7 @@ export function SettingsPanel({
         "Card fields",
         "Use unique types of up to 40 characters each.",
       );
-    const missing = [
-      ...new Set(p.items.map((i) => i.type).filter((k) => !kinds.includes(k))),
-    ];
+    const missing = [...usedTypes].filter((k) => !kinds.includes(k));
     if (missing.length)
       return fail(
         "Card fields",
@@ -401,7 +420,7 @@ export function SettingsPanel({
               view={local}
               index={preview}
               select={selectPreview}
-              type={typeText.split(",")[0].trim() || "Task"}
+              type={kinds[0]}
             />
           )}
           {tab === "MCP" && <Integrations />}
@@ -637,17 +656,100 @@ export function SettingsPanel({
                   </label>
                 ))}
               </div>
-              <label>
-                Card types
-                <input
-                  value={typeText}
-                  onChange={(e) => types(e.target.value)}
-                />
-              </label>
+              <h3>Card types</h3>
               <small>
-                Separate types with commas. The first is the default for new
-                cards.
+                Cards can have several types. Turn on “Use alone” to prevent a
+                type from being combined with others.
               </small>
+              <div className="type-list">
+                {kinds.map((kind, index) => {
+                  const alone = exclusive.includes(kind);
+                  return (
+                    <div className="type-row" key={kind}>
+                      <strong>{kind}</strong>
+                      <button
+                        type="button"
+                        aria-label={"Make " + kind + " default"}
+                        aria-pressed={!index}
+                        className={!index ? "active" : ""}
+                        onClick={() =>
+                          patch({
+                            types: [kind, ...kinds.filter((k) => k !== kind)],
+                          })
+                        }
+                      >
+                        {index ? "Set default" : "Default"}
+                      </button>
+                      <label
+                        className="tick"
+                        title={
+                          combined.has(kind)
+                            ? "Already combined on a card"
+                            : undefined
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={"Use " + kind + " alone"}
+                          checked={alone}
+                          disabled={combined.has(kind)}
+                          onChange={() =>
+                            patch({
+                              exclusiveTypes: alone
+                                ? exclusive.filter((k) => k !== kind)
+                                : [...exclusive, kind],
+                            })
+                          }
+                        />
+                        Use alone
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={"Remove " + kind}
+                        title={
+                          usedTypes.has(kind)
+                            ? "In use on a card"
+                            : kinds.length === 1
+                              ? "Keep at least one type"
+                              : "Remove type"
+                        }
+                        disabled={usedTypes.has(kind) || kinds.length === 1}
+                        onClick={() =>
+                          patch({
+                            types: kinds.filter((k) => k !== kind),
+                            exclusiveTypes: exclusive.filter((k) => k !== kind),
+                          })
+                        }
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  );
+                })}
+                <div className="type-row">
+                  <input
+                    aria-label="New card type"
+                    placeholder="New card type"
+                    maxLength={40}
+                    value={newType}
+                    onChange={(e) => setNewType(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        addType();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!newType.trim()}
+                    onClick={addType}
+                  >
+                    <Plus />
+                    Add type
+                  </button>
+                </div>
+              </div>
               <h3>Custom fields</h3>
               {options.fields.map((f, j) => {
                 const used = p.items.some(

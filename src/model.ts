@@ -179,3 +179,24 @@ export function applyColumns(
     items: p.items.map((i) => ({ ...i, lane: mapped.get(i.lane) ?? i.lane })),
   };
 }
+
+export const taskTypes = (item: Task) => [
+  item.type,
+  ...(item.extraTypes ?? []),
+];
+
+export function withTypes(item: Task, [type, ...rest]: string[]) {
+  return { ...item, type, extraTypes: rest.length ? rest : undefined };
+}
+
+export function validTypes(p: Board, kinds: string[]) {
+  return (
+    kinds.length > 0 &&
+    new Set(kinds).size === kinds.length &&
+    kinds.every(
+      (k) =>
+        cardTypes(p).includes(k) &&
+        (kinds.length === 1 || !p.options?.exclusiveTypes?.includes(k)),
+    )
+  );
+}

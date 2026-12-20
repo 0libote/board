@@ -12,6 +12,9 @@ import {
   initialColumns,
   layoutMapping,
   removeItem,
+  taskTypes,
+  validTypes,
+  withTypes,
 } from "../src/model";
 
 test("dependencies detect cycles and missing cards, and resolve on completion or deletion", () => {
@@ -81,6 +84,31 @@ const settings: Options = {
   limits: {},
   start: "Backlog",
 };
+
+test("single-type cards round-trip through multiple selections", () => {
+  const item = task(1, "Backlog");
+  expect(taskTypes(item)).toEqual(["Task"]);
+  const combined = withTypes(item, ["Task", "Book"]);
+  expect(taskTypes(combined)).toEqual(["Task", "Book"]);
+  const single = withTypes(combined, ["Book"]);
+  expect(single.type).toBe("Book");
+  expect(single.extraTypes).toBeUndefined();
+});
+
+test("restorable card types must still be compatible with board rules", () => {
+  const p = { ...board(), options: { ...settings, exclusiveTypes: ["Bug"] } };
+  expect(validTypes(p, ["Bug"])).toBe(true);
+  expect(validTypes(p, ["Task", "Book"])).toBe(true);
+  for (const kinds of [
+    [],
+    ["Removed"],
+    ["Book", "Book"],
+    ["Task", "Bug"],
+    ["Bug", "Task"],
+  ]) {
+    expect(validTypes(p, kinds)).toBe(false);
+  }
+});
 
 test("column edits preserve card identity, archive state, defaults and limits", () => {
   const p = board();

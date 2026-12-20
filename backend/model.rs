@@ -16,6 +16,9 @@ pub struct Options {
     pub plural: String,
     pub start: String,
     pub types: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub exclusive_types: Option<Vec<String>>,
     pub priority: String,
     pub hidden: Vec<String>,
     pub template: String,
@@ -48,6 +51,9 @@ pub struct Task {
     pub notes: String,
     pub lane: String,
     pub r#type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub extra_types: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub values: Option<HashMap<String, String>>,
@@ -138,6 +144,11 @@ fn unique<T: Eq + std::hash::Hash>(v: &[T]) -> bool {
 fn names(v: &[String], max: usize) -> bool {
     unique(v) && v.iter().all(|s| name(s, max))
 }
+impl Task {
+    pub fn types(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.r#type).chain(self.extra_types.iter().flatten())
+    }
+}
 impl Options {
     fn valid(&self) -> bool {
         let mut ids = HashSet::new();
@@ -146,6 +157,10 @@ impl Options {
             && name(&self.plural, 40)
             && !self.types.is_empty()
             && names(&self.types, 40)
+            && self
+                .exclusive_types
+                .as_ref()
+                .is_none_or(|v| unique(v) && v.iter().all(|k| self.types.contains(k)))
             && priority(&self.priority)
             && self.template.encode_utf16().count() <= 10000
             && self.hidden.iter().all(|s| {
@@ -241,15 +256,19 @@ impl Board {
             && t.blocked_by.as_ref().is_none_or(|ids| {
                 unique(ids) && ids.iter().all(|&n| n > 0 && n != t.id && n < self.next)
             })
-            && self.options.as_ref().map_or_else(
-                || {
-                    matches!(
-                        t.r#type.as_str(),
-                        "Task" | "Bug" | "Feature" | "Improvement"
-                    )
-                },
-                |o| o.types.contains(&t.r#type),
-            )
+            && t.extra_types
+                .as_ref()
+                .is_none_or(|v| unique(v) && !v.contains(&t.r#type))
+            && t.types().all(|kind| {
+                self.options.as_ref().map_or_else(
+                    || matches!(kind.as_str(), "Task" | "Bug" | "Feature" | "Improvement"),
+                    |o| {
+                        o.types.contains(kind)
+                            && (t.extra_types.as_ref().is_none_or(Vec::is_empty)
+                                || !o.exclusive_types.as_ref().is_some_and(|v| v.contains(kind)))
+                    },
+                )
+            })
             && t.values.as_ref().is_none_or(|v| {
                 v.iter().all(|(k, s)| {
                     s.encode_utf16().count() <= 500

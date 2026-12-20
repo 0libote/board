@@ -284,3 +284,29 @@ fn oversized_legacy_counter_is_rebuilt_without_renumbering_cards() -> Result<()>
     assert_eq!(state.projects[0].next, 25);
     Ok(())
 }
+
+#[test]
+fn card_types_must_be_known_unique_and_compatible() {
+    let mut board = demo();
+    let mut item = board.items[0].clone();
+    assert!(board.valid_task(&item));
+    item.extra_types = Some(vec!["Bug".into()]);
+    assert!(board.valid_task(&item));
+    board.options = Some(
+        serde_json::from_value(json!({
+            "types": ["Feature", "Bug"], "exclusiveTypes": ["Bug"],
+            "start": "Backlog", "singular": "Card", "plural": "Cards",
+            "priority": "Medium", "hidden": [], "template": "",
+            "limits": {}, "colors": {}, "fields": []
+        }))
+        .unwrap(),
+    );
+    assert!(!board.valid_task(&item));
+    item.extra_types = Some(vec!["Feature".into()]);
+    assert!(!board.valid_task(&item));
+    item.extra_types = Some(vec!["Unknown".into()]);
+    assert!(!board.valid_task(&item));
+    item.r#type = "Bug".into();
+    item.extra_types = None;
+    assert!(board.valid_task(&item));
+}

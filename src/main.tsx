@@ -21,6 +21,7 @@ import {
   noun,
   plural,
   cardTypes,
+  taskTypes,
   customValues,
   enabled,
 } from "./model";
@@ -54,7 +55,13 @@ import { IconButton, Select, ItemEditor, priorities, colors } from "./items";
 import "./features.css";
 import "./workspace.css";
 import "./controls.css";
-import { endpoint, persist, type Mutation } from "./api";
+import {
+  endpoint,
+  persist,
+  loadWorkspace,
+  watchWorkspace,
+  type Mutation,
+} from "./api";
 const emptyFilter = { labels: "", modules: "", priority: "", type: "" };
 function App({ initial, username }: { initial: Workspace; username: string }) {
   const [data, setData] = useState(initial);
@@ -90,6 +97,30 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
     dialog === "item" &&
     !!saved &&
     JSON.stringify(draft) !== JSON.stringify(saved);
+  const paused =
+    busy ||
+    !!error ||
+    dirty ||
+    dialog === "settings" ||
+    (dialog === "item" && !saved);
+  const inspected = dialog === "item" || dialog === "context" ? draft.id : null;
+  const [latest, setLatest] = useState(initial.revision);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep one live subscription across edits and saves.
+  useEffect(() => watchWorkspace(setLatest), []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Fetch a newer server snapshot when local edits are safe.
+  useEffect(() => {
+    if (paused || latest <= data.revision) return;
+    return loadWorkspace((next) => {
+      if (inspected !== null) {
+        const item = next.projects[0].items.find(
+          (item) => item.id === inspected,
+        );
+        if (item) edit(item);
+        else setDialog(null);
+      }
+      setData(next);
+    });
+  }, [latest, data.revision, paused, inspected]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Debounce writes of existing tasks to the server.
   useEffect(() => {
     if (
@@ -233,9 +264,11 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
       Object.entries(filter).every(
         ([k, v]) =>
           !v ||
-          (k === "labels"
-            ? i.labels.includes(v)
-            : i[k === "modules" ? "module" : (k as keyof Task)] === v),
+          (k === "type"
+            ? taskTypes(i).includes(v)
+            : k === "labels"
+              ? i.labels.includes(v)
+              : i[k === "modules" ? "module" : (k as keyof Task)] === v),
       ) &&
       (!normalizedQuery ||
         [
@@ -244,6 +277,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
           i.notes,
           i.module,
           ...i.labels,
+          ...taskTypes(i),
           ...customValues(i),
         ]
           .join(" ")

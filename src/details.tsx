@@ -5,7 +5,7 @@ type ChangeValue =
 type EventRow = { at: string; changes: [string, ChangeValue, ChangeValue][] };
 import React, { useState, useEffect } from "react";
 const Preview = React.lazy(() => import("./preview"));
-import { dependents, cardTypes } from "./model";
+import { dependents, validTypes, withTypes } from "./model";
 export function Notes({
   draft,
   edit,
@@ -76,8 +76,14 @@ const display = (v: ChangeValue) =>
         ? "Yes"
         : "No"
       : String(v || "None");
+function historyTypes(value: ChangeValue) {
+  if (typeof value === "string") return [value];
+  return Array.isArray(value) && value.every((v) => typeof v === "string")
+    ? value
+    : [];
+}
 function valid(p: Board, k: string, v: ChangeValue, id: number) {
-  if (k === "type") return typeof v === "string" && cardTypes(p).includes(v);
+  if (k === "type") return validTypes(p, historyTypes(v));
   if (k === "values")
     return Object.keys(v ?? {}).every((id) =>
       p.options?.fields.some((f) => f.id === id),
@@ -242,7 +248,13 @@ export function History({
                     {valid(p, k, from, draft.id) && (
                       <button
                         type="button"
-                        onClick={() => restore({ ...draft, [k]: from })}
+                        onClick={() =>
+                          restore(
+                            k === "type"
+                              ? withTypes(draft, historyTypes(from))
+                              : { ...draft, [k]: from },
+                          )
+                        }
                       >
                         Restore {fieldName(k).toLowerCase()}
                       </button>

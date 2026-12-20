@@ -47,6 +47,12 @@ fn metadata(db: &Connection) -> Result<(i64, Board, usize)> {
     Ok((revision, serde_json::from_str(&data)?, bytes))
 }
 
+pub fn revision(db: &Connection) -> Result<i64> {
+    Ok(db
+        .prepare_cached("SELECT revision FROM board WHERE id=1")?
+        .query_row([], |row| row.get(0))?)
+}
+
 pub fn read(db: &Connection) -> Result<Workspace> {
     let (revision, mut board, _) = metadata(db)?;
     let mut stmt = db.prepare_cached("SELECT data FROM tasks ORDER BY position")?;
@@ -100,8 +106,13 @@ fn record(
     }
     let mut changes = Vec::new();
     if let Some(before) = prior {
-        let a = serde_json::to_value(before)?;
-        let b = serde_json::to_value(item)?;
+        let history_value = |task: &Task| -> Result<Value> {
+            let mut value = serde_json::to_value(task)?;
+            value["type"] = json!(task.types().collect::<Vec<_>>());
+            Ok(value)
+        };
+        let a = history_value(before)?;
+        let b = history_value(item)?;
         for field in [
             "title",
             "notes",
