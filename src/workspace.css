@@ -113,7 +113,6 @@ aside svg {
   min-height: 19px;
 }
 .card .date {
-  margin-left: auto;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   letter-spacing: 0;
@@ -127,9 +126,17 @@ aside svg {
   row-gap: 4px;
 }
 .card .tags {
-  gap: 4px;
-  font-size: 10.5px;
+  gap: 5px;
+  font-size: 11px;
 }
+.card .tags > :is(.date, .priority):not(:last-child) {
+  margin-right: 5px;
+}
+.card strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card .tags:empty,
 .card .meta:empty {
   display: none;
 }

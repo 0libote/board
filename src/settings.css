@@ -232,14 +232,6 @@
   gap: 12px;
 }
 
-.account .mcp-access .tick {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.account .mcp-access input {
-  width: auto;
-}
 .mcp-copy {
   align-items: flex-end;
 }
@@ -250,4 +242,50 @@
   gap: 12px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.preview-panel {
+  position: sticky;
+  top: -24px;
+  z-index: 1;
+  background: var(--surface);
+  padding: 12px 0;
+  margin-top: -12px;
+  border-bottom: 1px solid var(--line);
+}
+.preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.preview-controls button {
+  padding: 5px;
+}
+.preview-controls small {
+  text-align: center;
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.card-preview {
+  background: var(--column);
+  padding: 12px;
+  border-radius: 12px;
+  max-height: 26dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.shell .card-preview .card {
+  margin: 0;
+}
+@media (max-width: 740px) {
+  .preview-panel {
+    top: -16px;
+  }
+}
+@media (max-height: 520px) {
+  .preview-panel {
+    position: static;
+  }
 }

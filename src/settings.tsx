@@ -7,6 +7,8 @@ import type { LucideIcon } from "lucide-react";
 type Preset = [string, LucideIcon, string, string, string[], string[]];
 import React, { useState } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Columns3,
   Shapes,
   SlidersHorizontal,
@@ -24,8 +26,9 @@ import {
 } from "lucide-react";
 import { Appearance } from "./pages";
 import { Display } from "./board";
-import { Select, priorities } from "./items";
+import { CardContent, Select, priorities } from "./items";
 import {
+  day,
   layoutMapping,
   initialColumns,
   applyColumns,
@@ -80,6 +83,80 @@ const presets: Preset[] = [
     ["Full-time", "Part-time", "Contract"],
   ],
 ];
+function CardPreview({
+  draft,
+  view,
+  index,
+  select,
+  type,
+}: {
+  draft: Board;
+  view: DisplayProps["view"];
+  index: number;
+  select: (index: number) => void;
+  type: string;
+}) {
+  const count = draft.items.length;
+  const current = draft.items[index - 1];
+  const sampleLabel = draft.labels[0] || "Planning";
+  const project =
+    current || draft.labels.length
+      ? draft
+      : { ...draft, labels: [sampleLabel] };
+  const item = current ?? {
+    title: "Review the launch checklist",
+    id: draft.next,
+    type,
+    priority: "High",
+    due: day(),
+    lane: draft.lanes[0],
+    archived: false,
+    notes: "",
+    labels: [sampleLabel],
+    module: draft.modules[0] || "Website",
+    values: Object.fromEntries(
+      (draft.options?.fields ?? []).map((f) => [
+        f.id,
+        f.kind === "Date" ? day() : f.kind === "Number" ? "3" : "Example",
+      ]),
+    ),
+  };
+  return (
+    <section className="preview-panel" aria-label="Card preview">
+      <div className="preview-controls">
+        <b>Card preview</b>
+        <em />
+        {count > 0 && (
+          <button
+            type="button"
+            aria-label="Previous preview"
+            onClick={() => select(index === 0 ? count : index - 1)}
+          >
+            <ChevronLeft />
+          </button>
+        )}
+        <small aria-live="polite">
+          {current ? index + " / " + count : "Sample"}
+        </small>
+        {count > 0 && (
+          <button
+            type="button"
+            aria-label="Next preview"
+            onClick={() => select(index === count ? 0 : index + 1)}
+          >
+            <ChevronRight />
+          </button>
+        )}
+      </div>
+      <div className={view.list ? "card-preview list" : "card-preview"}>
+        <div className="card" data-complete={doneLane(project) === item.lane}>
+          <CardContent project={project} item={item} view={view} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function rolesFor(p: Board) {
   return {
     start: Math.max(0, p.lanes.indexOf(p.options?.start ?? "")),
@@ -145,6 +222,7 @@ export function SettingsPanel({
   const [mapping, setMapping] = useState<Map<string, number> | null>(null);
   const [roles, setRoles] = useState(() => rolesFor(p));
   const [local, localEdit] = useState(view);
+  const [preview, selectPreview] = useState(0);
   const [typeText, types] = useState(cardTypes(p).join(", "));
   const [error, warn] = useState("");
   const options: Options = draft.options || {
@@ -317,6 +395,15 @@ export function SettingsPanel({
           ))}
         </nav>
         <div className="pref-body" key={tab}>
+          {["My view", "Appearance", "Card fields"].includes(tab) && (
+            <CardPreview
+              draft={draft}
+              view={local}
+              index={preview}
+              select={selectPreview}
+              type={typeText.split(",")[0].trim() || "Task"}
+            />
+          )}
           {tab === "MCP" && <Integrations />}
           {tab === "General" && (
             <>

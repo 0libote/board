@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { post } from "./account";
-import { Copy } from "lucide-react";
+import { Columns3, Copy, Eye, SquarePlus, Pencil, Trash2 } from "lucide-react";
 
 const actions = ["read", "create", "edit", "delete"] as const;
 const labels = {
@@ -9,6 +9,12 @@ const labels = {
   edit: "Edit and archive",
   delete: "Delete permanently",
 };
+const details = {
+  read: [Eye, "Includes notes and archived cards."],
+  create: [SquarePlus, "Add new cards to your board."],
+  edit: [Pencil, "Change card details, move or archive cards."],
+  delete: [Trash2, "Remove cards and their history. This can’t be undone."],
+} as const;
 const defaults = { read: true };
 type Permissions = Partial<Record<(typeof actions)[number], boolean>>;
 type Grant = {
@@ -20,43 +26,65 @@ type Grant = {
 type Connections = { origin: string; lan: string; grants: Grant[] };
 
 function Access({
+  detailed = false,
   permissions,
   change,
 }: {
+  detailed?: boolean;
   permissions: Permissions;
   change: (p: Permissions) => void;
 }) {
   return (
-    <div className="mcp-access">
+    <div className="mcp-access" role="group" aria-label="Permissions">
       <strong>Permissions</strong>
-      <div className="choices">
-        {actions.map((action) => (
-          <label className="tick" key={action}>
-            <input
-              type="checkbox"
-              checked={!!permissions[action]}
-              disabled={
-                !permissions.read && (action === "edit" || action === "delete")
-              }
-              onChange={(e) =>
-                change(
-                  action === "read" && !e.target.checked
-                    ? { read: false, create: permissions.create }
-                    : { ...permissions, [action]: e.target.checked },
-                )
-              }
-            />
-            {labels[action]}
-          </label>
-        ))}
+      <div className={detailed ? "consent-list" : "choices"}>
+        {actions.map((action) => {
+          const [Icon, description] = details[action];
+          return (
+            <label
+              className={detailed ? "consent-option" : "tick"}
+              key={action}
+            >
+              {detailed && (
+                <>
+                  <Icon aria-hidden="true" />
+                  <span>
+                    {labels[action]}
+                    <small id={"detail-" + action}>{description}</small>
+                  </span>
+                </>
+              )}
+              <input
+                type="checkbox"
+                aria-label={labels[action]}
+                aria-describedby={detailed ? "detail-" + action : undefined}
+                checked={!!permissions[action]}
+                disabled={
+                  !permissions.read &&
+                  (action === "edit" || action === "delete")
+                }
+                onChange={(e) =>
+                  change(
+                    action === "read" && !e.target.checked
+                      ? { read: false, create: permissions.create }
+                      : { ...permissions, [action]: e.target.checked },
+                  )
+                }
+              />
+              {!detailed && labels[action]}
+            </label>
+          );
+        })}
       </div>
-      <small>
-        {permissions.read
-          ? "Includes notes and archived cards."
-          : permissions.create
-            ? "This client can submit cards without seeing your board."
-            : "Choose Read or Create. Editing and deleting require read access."}
-      </small>
+      {(!detailed || !permissions.read) && (
+        <small>
+          {permissions.read
+            ? "Includes notes and archived cards."
+            : permissions.create
+              ? "This client can submit cards without seeing your board."
+              : "Choose Read or Create. Editing and deleting require read access."}
+        </small>
+      )}
     </div>
   );
 }
@@ -297,20 +325,28 @@ export function Consent({ username }: { username: string }) {
   }
   return (
     <div className="shell welcome">
-      <div className="account">
+      <div role="main" className="account consent">
+        <div className="welcome-brand">
+          <span className="logo">
+            <Columns3 aria-hidden="true" />
+          </span>
+          Board
+          <span className="consent-user">
+            Signed in as <strong>{username}</strong>
+          </span>
+        </div>
         <h1>Connect Board to ChatGPT?</h1>
+        <p>Only approve if you started this connection in ChatGPT.</p>
+        <Access detailed permissions={permissions} change={change} />
         <p>
-          Signed in as {username}. Only approve if you started this connection
-          in ChatGPT.
+          Revoke access anytime in <strong>Board settings → MCP</strong>.
         </p>
-        <Access permissions={permissions} change={change} />
-        <p>Revoke access anytime in Board settings under MCP.</p>
         {error && (
           <p role="alert">
             Invalid or expired request. Restart the connection from ChatGPT.
           </p>
         )}
-        <div className="choices">
+        <div className="consent-actions">
           <button disabled={busy} onClick={() => decide(false)}>
             Deny
           </button>

@@ -190,10 +190,16 @@
   font-size: 13px;
   line-height: 1.35;
 }
-[data-density="Compact"] :where(.board:not(.list)) .card strong {
+[data-density="Compact"]
+  :where(.board, .card-preview):not(.list)
+  .card
+  .meta:not(:empty)
+  + strong {
   margin-block: 5px 0;
 }
-[data-density="Compact"] .board:not(.list) .tags:not(:empty) {
+[data-density="Compact"]
+  :is(.board, .card-preview):not(.list)
+  .tags:not(:empty) {
   margin-top: 6px;
 }
 .tick {

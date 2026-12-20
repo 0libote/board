@@ -16,6 +16,8 @@ import {
 import { Pin } from "lucide-react";
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
   Box,
   SquareCheck,
   Bug,
@@ -28,9 +30,6 @@ import {
   CircleFadingPlus,
   Trash2,
   Check,
-  SignalLow,
-  SignalMedium,
-  SignalHigh,
   OctagonAlert,
   Minus,
 } from "lucide-react";
@@ -42,9 +41,9 @@ const types: Record<string, LucideIcon> = {
 };
 const priorities: Record<string, LucideIcon> = {
   None: Minus,
-  Low: SignalLow,
-  Medium: SignalMedium,
-  High: SignalHigh,
+  Low: ArrowDown,
+  Medium: Minus,
+  High: ArrowUp,
   Urgent: OctagonAlert,
 };
 const colors = [
@@ -136,8 +135,6 @@ function Card({
   update: Update;
 }) {
   const [rename, setRename] = useState(false);
-  const visible = (name: string) =>
-    enabled(project, name) && !view.fields.includes(name);
   if (rename)
     return (
       <form
@@ -169,8 +166,6 @@ function Card({
       </form>
     );
   const completed = doneLane(project) === item.lane;
-  const Type = Object.hasOwn(types, item.type) ? types[item.type] : Diamond,
-    Priority = priorities[item.priority];
   return (
     <button
       className={"card " + (highlight ? "target" : "")}
@@ -208,6 +203,26 @@ function Card({
       data-id={item.id}
       data-complete={completed}
     >
+      <CardContent item={item} project={project} view={view} />
+    </button>
+  );
+}
+
+export function CardContent({
+  item,
+  project,
+  view,
+}: {
+  item: Task;
+  project: Board;
+  view: View;
+}) {
+  const visible = (name: string) =>
+    enabled(project, name) && !view.fields.includes(name);
+  const Type = Object.hasOwn(types, item.type) ? types[item.type] : Diamond,
+    Priority = priorities[item.priority];
+  return (
+    <>
       <span className="meta">
         {visible("Type") && (
           <span className="card-type" title={item.type}>
@@ -224,22 +239,23 @@ function Card({
         {enabled(project, "Dependencies") && blocked(project, item) && (
           <span className="blocked">Blocked</span>
         )}
+      </span>
+      <strong>{item.title}</strong>
+      <span className="tags">
         {visible("Due date") && item.due && (
           <span className="date" title={item.due}>
             <CalendarDays />
             {dateLabel(item.due)}
           </span>
         )}
-      </span>
-      <strong>{item.title}</strong>
-      <span className="tags">
         {visible("Priority") && item.priority !== "None" && (
           <span
-            className="chip priority"
+            className="priority"
             title={item.priority + " priority"}
             aria-label={item.priority + " priority"}
           >
             <Priority className={item.priority} />
+            {item.priority}
           </span>
         )}
         {visible("Labels") &&
@@ -273,7 +289,7 @@ function Card({
             ),
         )}
       </span>
-    </button>
+    </>
   );
 }
 

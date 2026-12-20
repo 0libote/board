@@ -307,13 +307,15 @@ article.over {
   width: 12px;
   height: 12px;
 }
-.chip.priority {
-  padding: 0 4px;
+.card .priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .priority svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 3;
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
 }
 
 .Task,
@@ -387,6 +389,7 @@ strong {
 }
 .list .card {
   display: flex;
+  align-items: center;
   gap: 16px;
   padding: 10px;
   margin-bottom: 4px;
@@ -395,8 +398,8 @@ strong {
 .list .tags {
   margin: 0;
 }
-.list .tags {
-  margin-left: auto;
+.list .tags:not(:empty) {
+  margin: 0 0 0 auto;
 }
 .list .meta {
   min-width: 100px;
@@ -530,9 +533,9 @@ form > input {
   .list .card {
     display: block;
   }
-  .list .tags,
+  .list .tags:not(:empty),
   .list strong {
-    margin-top: 7px;
+    margin: 7px 0 0;
   }
   .modal {
     padding: 18px;

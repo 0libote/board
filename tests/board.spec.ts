@@ -347,6 +347,40 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     ).toBe(400);
     await page.goto("/");
   });
+  await test.step("preview card fields and density without saving changes", async () => {
+    await button("Board settings").click();
+    await button("My view").click();
+    const preview = page.getByRole("region", { name: "Card preview" });
+    const toggle = (name: string) =>
+      page.getByRole("checkbox", { name, exact: true });
+    await toggle("Type").uncheck();
+    await toggle("ID").uncheck();
+    await expect(preview.locator(".meta")).toBeHidden();
+    await expect(preview.locator(".priority")).toHaveText("High");
+    await expect(preview.locator(".date")).toBeVisible();
+    await toggle("Due date").uncheck();
+    await expect(preview.locator(".date")).toHaveCount(0);
+    await button("Card fields").click();
+    await toggle("Priority").uncheck();
+    await expect(preview.locator(".priority")).toHaveCount(0);
+    await button("Add field").click();
+    await page.getByLabel("Field name").fill("Customer");
+    await expect(preview).toContainText("Customer Example");
+    await toggle("On card").uncheck();
+    await expect(preview).not.toContainText("Customer Example");
+    await button("Next preview").click();
+    await expect(preview).toContainText("Changed elsewhere");
+    await button("Appearance").click();
+    await page
+      .getByRole("combobox", { name: "Card density" })
+      .selectOption("Comfortable");
+    await expect(preview.locator("strong")).toHaveCSS("font-size", "14px");
+    await button("Cancel").click();
+    await expect(card.locator(".card-type")).toBeVisible();
+    await expect(card.locator("strong")).toHaveCSS("font-size", "13px");
+    await expect(card).not.toContainText("Customer");
+  });
+
   await test.step("follow system colours and respect an explicit light theme", async () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(button("New card")).toHaveCSS(

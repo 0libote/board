@@ -105,3 +105,105 @@
 .steps span.filled {
   background: var(--accent);
 }
+
+.account.consent {
+  --surface: white;
+  --field: white;
+  --muted: #838da2;
+  width: min(490px, 100%);
+  padding: clamp(19px, 4vw, 30px);
+  color: #202637;
+}
+.consent .welcome-brand {
+  margin-bottom: 20px;
+}
+.consent-user {
+  margin-left: auto;
+  color: #596377;
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.consent-user strong,
+.consent p strong {
+  display: inline;
+  font-size: inherit;
+  color: #303b50;
+  font-weight: 580;
+}
+.consent p {
+  margin: 6px 0 17px;
+  font-size: 13px;
+}
+.consent .mcp-access {
+  gap: 9px;
+  padding: 0 0 9px;
+}
+.consent-list {
+  display: block;
+  border: 1px solid #dce2ec;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.consent .consent-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 14px;
+  cursor: pointer;
+  color: #202637;
+  font-size: 14px;
+  font-weight: 600;
+}
+.consent-option + .consent-option {
+  border-top: 1px solid #e4e8ef;
+}
+.consent-option svg {
+  color: #637087;
+}
+.consent-option:last-child svg {
+  color: #be3737;
+}
+.consent-option:has(:checked) svg {
+  color: var(--accent);
+}
+.consent-option:has(:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.consent-option:hover:has(:enabled) {
+  background: #f6f8fc;
+}
+.consent-option small {
+  display: block;
+  color: #596377;
+  font-size: 12px;
+  font-weight: 420;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.consent-option input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.consent-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.account .consent-actions button {
+  margin: 0;
+  justify-content: center;
+  font-weight: 600;
+  border: 1px solid #dce2ec;
+}
+.consent-actions .primary {
+  border-color: transparent;
+  color: white;
+}
+.consent-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
