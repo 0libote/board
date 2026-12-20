@@ -197,7 +197,6 @@
   }
   .column-edit {
     grid-template-columns: 30px minmax(64px, 1fr) 60px repeat(3, 25px);
-    gap: 3px;
   }
   .custom-edit {
     grid-template-columns: minmax(60px, 1fr) 100px auto 25px;

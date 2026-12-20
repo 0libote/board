@@ -188,8 +188,10 @@
 }
 [data-density="Compact"] .card strong {
   font-size: 13px;
-  margin-block: 5px 0;
   line-height: 1.35;
+}
+[data-density="Compact"] :where(.board:not(.list)) .card strong {
+  margin-block: 5px 0;
 }
 [data-density="Compact"] .board:not(.list) .tags:not(:empty) {
   margin-top: 6px;
@@ -388,10 +390,23 @@
   line-height: 1.5;
   padding: 10px 6px;
 }
-.panels button + button {
+.group-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.group-actions > button:first-child {
+  justify-self: start;
+}
+.panels section > button + button {
   border-top: 1px solid var(--line);
 }
-.panels button small,
+.panels section > button > small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.panels button span small,
 .results small {
   display: block;
   font-size: 11px;
@@ -403,6 +418,7 @@
   max-height: 55vh;
 }
 .dependencies {
+  padding-inline: 3px;
   max-height: 180px;
 }
 .dashboard input,

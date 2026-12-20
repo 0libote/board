@@ -1,5 +1,6 @@
 .shell.welcome {
   --accent: #3567de;
+  --focus: var(--accent);
   background: #f3f5f9;
   padding: 18px;
   align-items: safe center;

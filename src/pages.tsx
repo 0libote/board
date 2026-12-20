@@ -425,14 +425,13 @@ export function Dashboard({
                 </form>
               ) : (
                 <>
-                  <div className="actions">
+                  <div className="group-actions">
                     <button
                       onClick={() => navigate("Work items", { [group]: name })}
                     >
                       {labels ? <i style={{ background: color }} /> : <Box />}
                       {name}
                     </button>
-                    <em />
                     <IconButton
                       label={"Edit " + name}
                       icon={Pencil}
