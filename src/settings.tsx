@@ -1,3 +1,5 @@
+import { Integrations } from "./mcp";
+import { Plug } from "lucide-react";
 import type { Board, Options, Field } from "./generated";
 import type { Column } from "./model";
 import type { Editor, Save, DisplayProps } from "./ui";
@@ -42,6 +44,7 @@ const tabs = {
   "Card fields": Shapes,
   Appearance: Palette,
   "My view": Eye,
+  MCP: Plug,
 };
 const presets: Preset[] = [
   [
@@ -314,6 +317,7 @@ export function SettingsPanel({
           ))}
         </nav>
         <div className="pref-body" key={tab}>
+          {tab === "MCP" && <Integrations />}
           {tab === "General" && (
             <>
               <label>

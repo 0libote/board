@@ -24,7 +24,7 @@ fn accepts_br(headers: &HeaderMap) -> bool {
 }
 pub async fn serve(uri: Uri, headers: HeaderMap) -> Response {
     let path = match uri.path() {
-        "/" | "/index.html" => "index.html",
+        "/" | "/oauth/authorize" | "/index.html" => "index.html",
         p if p.starts_with("/assets/") => &p[1..],
         _ => return StatusCode::NOT_FOUND.into_response(),
     };

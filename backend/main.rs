@@ -1,5 +1,6 @@
 mod assets;
 mod auth;
+mod mcp;
 mod model;
 mod store;
 use axum::{
@@ -222,9 +223,11 @@ async fn main() -> anyhow::Result<()> {
         None => {}
     }
     let db = store::open(&path)?;
+    let integrations = mcp::routes(&db)?;
     let configured = auth::status(&db, "")?["setup"] == false;
     let db = Arc::new(Mutex::new(db));
     let app = Router::new()
+        .merge(integrations)
         .route("/health", get(|| async { "ok" }))
         .route("/api/session", get(session))
         .route(

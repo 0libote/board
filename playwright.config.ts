@@ -19,7 +19,7 @@ export default defineConfig({
       DATA_DIR=$(mktemp -d)
       trap 'rm -rf "$DATA_DIR"' EXIT
       trap 'exit 0' TERM INT
-      export DATA_DIR HOST=127.0.0.1 PORT=31892
+      export DATA_DIR BOARD_PUBLIC_URL=https://board.test HOST=127.0.0.1 PORT=31892
       target/debug/board`,
     url: baseURL + "/health",
     gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },

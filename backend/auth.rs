@@ -41,7 +41,7 @@ pub fn status(db: &Connection, token: &str) -> Result<Value> {
         .unwrap_or_else(|| json!({"setup":true})))
 }
 
-fn digest(token: &str) -> [u8; 32] {
+pub(crate) fn digest(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 

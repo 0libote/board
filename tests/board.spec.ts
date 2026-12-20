@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Workspace } from "../src/generated";
 
@@ -190,6 +191,147 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toContainText("Changed elsewhere");
   });
 
+  await test.step("scope and revoke an MCP key", async () => {
+    await button("Board settings").click();
+    await button("MCP").click();
+    await page.getByLabel("Connection name").fill("Reader");
+    await button("Create API key").click();
+    const key = await page
+      .getByRole("textbox", { name: /Copy your key now/ })
+      .inputValue();
+    const data = { jsonrpc: "2.0", id: 1, method: "tools/list" };
+    const headers = { Authorization: "Bearer " + key };
+    const challenge = await api.post("/mcp", { data });
+    expect(challenge.status()).toBe(401);
+    expect(challenge.headers()["www-authenticate"]).toContain(
+      "https://board.test/.well-known/oauth-protected-resource/mcp",
+    );
+    const list = await (await api.post("/mcp", { data, headers })).json();
+    expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      "list_cards",
+      "get_card",
+    ]);
+    const denied = await api.post("/mcp", {
+      headers,
+      data: {
+        ...data,
+        method: "tools/call",
+        params: { name: "delete_card", arguments: { id: 1, revision: 0 } },
+      },
+    });
+    expect((await denied.json()).error.code).toBe(-32602);
+    page.once("dialog", (d) => d.accept());
+    await button("Revoke").click();
+    await expect(page.getByText("No connections yet.")).toBeVisible();
+    expect((await api.post("/mcp", { data, headers })).status()).toBe(401);
+    await button("Cancel").click();
+  });
+
+  await test.step("bind ChatGPT consent to PKCE, rotate tokens and revoke the grant", async () => {
+    const redirect_uri =
+      "https://chatgpt.com/connector_platform_oauth_redirect";
+    const register = (uri: string) =>
+      api.post("/oauth/register", { data: { redirect_uris: [uri] } });
+    expect((await register(redirect_uri + ".invalid")).status()).toBe(400);
+    const { client_id } = await (await register(redirect_uri)).json();
+    const code_verifier = "a".repeat(64);
+    const origin = "https://board.test";
+    const resource = origin + "/mcp";
+    const query = new URLSearchParams({
+      client_id,
+      redirect_uri,
+      resource,
+      response_type: "code",
+      state: "one & two",
+      code_challenge_method: "S256",
+      code_challenge: createHash("sha256")
+        .update(code_verifier)
+        .digest("base64url"),
+    });
+    await page.goto("/oauth/authorize?" + query);
+    await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+    for (const label of [
+      "Create cards",
+      "Edit and archive",
+      "Delete permanently",
+    ]) {
+      await page.getByLabel(label).check();
+    }
+    // The local test server stands in for the HTTPS proxy and ChatGPT callback.
+    const request = page.waitForRequest(/\/api\/mcp\/approve\?/);
+    await page.route(/\/api\/mcp\/approve\?/, (route) =>
+      route.fulfill({ json: { redirect: "/" } }),
+    );
+    await button("Allow access").click();
+    const consent = await request;
+    const approval = await api.post(consent.url(), {
+      headers: { Origin: origin },
+      data: consent.postDataJSON(),
+    });
+    expect(approval.status()).toBe(200);
+    const callback = new URL((await approval.json()).redirect);
+    expect(callback.origin + callback.pathname).toBe(redirect_uri);
+    expect(callback.searchParams.get("state")).toBe("one & two");
+    expect(callback.searchParams.get("iss")).toBe(origin);
+    const form = {
+      client_id,
+      resource,
+      redirect_uri,
+      grant_type: "authorization_code",
+      code: callback.searchParams.get("code")!,
+      code_verifier,
+    };
+    const exchange = (values: Record<string, string>) =>
+      api.post("/oauth/token", { form: values });
+    expect(
+      (await exchange({ ...form, code_verifier: "b".repeat(64) })).status(),
+    ).toBe(400);
+    const token = await (await exchange(form)).json();
+    expect((await exchange(form)).status()).toBe(400);
+    const refresh = {
+      client_id,
+      grant_type: "refresh_token",
+      refresh_token: token.refresh_token,
+    };
+    const rotated = await (await exchange(refresh)).json();
+    expect((await exchange(refresh)).status()).toBe(400);
+    const call = async (name: string, args = {}) => {
+      const res = await api.post("/mcp", {
+        headers: { Authorization: "Bearer " + rotated.access_token },
+        data: {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name, arguments: args },
+        },
+      });
+      return JSON.parse((await res.json()).result.content[0].text);
+    };
+    const { revision } = await call("list_cards");
+    const created = await call("create_card", { title: "Temporary", revision });
+    expect(created.id).toBeTruthy();
+    const id = created.id;
+    expect(
+      (await call("edit_card", { id, title: "Stale", revision })).error,
+    ).toBeTruthy();
+    const edited = await call("edit_card", {
+      id,
+      title: "Edited",
+      revision: created.revision,
+    });
+    expect((await call("get_card", { id })).card.title).toBe("Edited");
+    expect(
+      (await call("delete_card", { id, revision: edited.revision })).id,
+    ).toBe(id);
+    const { grants } = await (await api.get("/api/mcp")).json();
+    await api.delete("/api/mcp/" + grants[0].id);
+    expect(
+      (
+        await exchange({ ...refresh, refresh_token: rotated.refresh_token })
+      ).status(),
+    ).toBe(400);
+    await page.goto("/");
+  });
   await test.step("follow system colours and respect an explicit light theme", async () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(button("New card")).toHaveCSS(

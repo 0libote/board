@@ -1,3 +1,4 @@
+import { Consent } from "./mcp";
 import { Confirmation } from "./confirmation";
 import type { Task, Board as Project, Workspace } from "./generated";
 import type { Group, Filters, InputField } from "./ui";
@@ -845,6 +846,8 @@ async function enter() {
     const session = await load("/api/session");
     if (!session.username)
       return root.render(<Account session={session} enter={enter} />);
+    if (location.pathname === "/oauth/authorize")
+      return root.render(<Consent username={session.username} />);
     const initial = await load(endpoint);
     root.render(<App initial={initial} username={session.username} />);
   } catch {

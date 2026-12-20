@@ -44,6 +44,22 @@ Leave port 8080 private. The app itself serves plain HTTP. For a private VPN add
 - Add modules and labels with the sidebar plus buttons. Open an item to edit, archive, restore or delete it.
 - Reload to see changes made on another device. Older revisions are rejected on save. Copy any unsaved text before reloading. The workspace has a 5 MB JSON limit.
 
+### Connect an assistant with MCP
+
+Open **Board settings → MCP** and copy the server URL. Each connection can read the whole board, including notes and archived cards. Leave all boxes unchecked for read-only access. You can independently allow creating cards, editing and archiving them, and permanently deleting them with their history. Choose **Revoke** to disconnect a client immediately. To change permissions, revoke and reconnect.
+
+**API key** — Name the client, choose permissions and select **Create API key**. Copy the key before leaving the tab. Choose Streamable HTTP in your client, paste the server URL and set the header below. Use HTTPS for remote connections. Keys work until revoked and only authenticate requests to `/mcp`.
+
+```http
+Authorization: Bearer <your-key>
+```
+
+**ChatGPT OAuth** — Complete owner setup first. Put Board behind a public HTTPS reverse proxy as described above. Set `BOARD_PUBLIC_URL=https://board.example.com` in Compose’s `.env` file, using your own origin without a path. Run `docker compose up -d --build`. For a standalone server, set the same environment variable and restart Board.
+
+Add the copied URL (for example, `https://board.example.com/mcp`) in ChatGPT’s MCP app setup. Choose OAuth and leave client credentials blank for automatic registration. Sign in to Board, review the permissions and choose **Allow access**. OAuth accepts ChatGPT callbacks only. Access tokens last one hour and the connection expires after 30 days without a refresh.
+
+Try asking the assistant to list unfinished cards. Board exposes `list_cards` and `get_card` plus the permitted subset of `create_card`, `edit_card` and `delete_card`. Reload Board to see changes. Database backups include grants, so restoring an older backup can restore access revoked since that backup.
+
 ### Customising your board
 
 Open **Board settings** from the sidebar or the board menu. Choose **Save changes** to apply your edits or **Cancel** to discard them.

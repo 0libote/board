@@ -216,3 +216,30 @@
     flex-wrap: wrap;
   }
 }
+.mcp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mcp-row > :first-child {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.mcp-access {
+  display: grid;
+  gap: 12px;
+}
+.mcp-access .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.account .mcp-access .tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.account .mcp-access input {
+  width: auto;
+}
