@@ -1,4 +1,4 @@
-import type { Board, Task, Options } from "./generated";
+import type { Board, Task, Options, CardField } from "./generated";
 import type { Group } from "./ui";
 export type Column = {
   id: number;
@@ -54,6 +54,25 @@ export function removeItem(p: Board, id: number) {
       ),
   };
 }
+export function newFieldId() {
+  return "f-" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+}
+export function withValue(item: Task, id: string, value: string) {
+  const customValues = { ...item.customValues };
+  if (value) customValues[id] = value;
+  else delete customValues[id];
+  return { ...item, customValues };
+}
+export function keepValues(item: Task, shared: CardField[]) {
+  if (!item.customValues) return item;
+  const ids = new Set([...shared, ...(item.fields ?? [])].map((f) => f.id));
+  return {
+    ...item,
+    customValues: Object.fromEntries(
+      Object.entries(item.customValues).filter(([id]) => ids.has(id)),
+    ),
+  };
+}
 export function changeGroup(
   p: Board,
   group: Group,
@@ -78,12 +97,16 @@ export function changeGroup(
       enumerable: true,
       configurable: true,
     });
+  const fields = p.fields?.flatMap((f) =>
+    f.tag !== old ? [f] : name ? [{ ...f, tag: name }] : [],
+  );
   return {
     ...p,
+    fields,
     tags: names,
     tagColors,
     items: p.items.map((i) => ({
-      ...i,
+      ...keepValues(i, fields ?? []),
       tags: i.tags.flatMap((l) => (l !== old ? [l] : name ? [name] : [])),
     })),
   };
@@ -174,7 +197,14 @@ export function applyColumns(
     doneLane: role(roles.done),
     progressLane: role(roles.progress) || "",
     options: { ...p.options, colors, limits, start: role(roles.start) },
-    items: p.items.map((i) => ({ ...i, lane: mapped.get(i.lane) ?? i.lane })),
+    items: p.items.map((i) => ({
+      ...i,
+      fields: i.fields?.map((f) => ({
+        ...f,
+        lane: mapped.get(f.lane) ?? f.lane,
+      })),
+      lane: mapped.get(i.lane) ?? i.lane,
+    })),
   };
 }
 

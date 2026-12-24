@@ -351,7 +351,10 @@ export function Dashboard({
           description={
             "“" +
             removing +
-            "” will be removed from all items. The items will be kept."
+            "” will be removed from all items. The items will be kept." +
+            (tags && p.fields?.some((f) => f.tag === removing)
+              ? " This also deletes its custom fields, values and scheduled moves."
+              : "")
           }
           action={tags ? "Delete tag" : "Delete module"}
           onCancel={() => setRemoving(undefined)}

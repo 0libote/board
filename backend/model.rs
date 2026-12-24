@@ -31,7 +31,30 @@ pub struct Theme {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct CardField {
+    pub id: String,
+    pub label: String,
+    #[ts(type = "\"text\" | \"paragraph\" | \"check\" | \"date\" | \"move\"")]
+    pub kind: String,
+    #[ts(type = "\"top\" | \"above\" | \"below\" | \"side\" | \"bottom\"")]
+    pub position: String,
+    pub tag: String,
+    pub lane: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Task {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<CardField>>", optional)]
+    pub fields: Vec<CardField>,
+    #[serde(
+        default,
+        rename = "customValues",
+        skip_serializing_if = "HashMap::is_empty"
+    )]
+    #[ts(as = "Option<HashMap<String, String>>", optional)]
+    pub values: HashMap<String, String>,
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
@@ -53,6 +76,9 @@ pub struct Task {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Board {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<CardField>>", optional)]
+    pub fields: Vec<CardField>,
     pub name: String,
     pub key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -99,6 +125,7 @@ pub fn bindings() -> String {
     for decl in [
         Options::decl(),
         Theme::decl(),
+        CardField::decl(),
         Task::decl(),
         Board::decl(),
         Workspace::decl(),
@@ -188,6 +215,26 @@ impl Board {
             }
         })
     }
+    fn valid_fields(&self, fields: &[CardField]) -> bool {
+        let mut ids = HashSet::new();
+        fields.len() <= 100
+            && fields.iter().all(|f| {
+                ids.insert(&f.id)
+                    && f.id.starts_with("f-")
+                    && name(&f.id, 80)
+                    && name(&f.label, 100)
+                    && (f.tag.is_empty() || self.tags.contains(&f.tag))
+                    && matches!(
+                        f.position.as_str(),
+                        "top" | "above" | "below" | "side" | "bottom"
+                    )
+                    && match f.kind.as_str() {
+                        "move" => self.lanes.contains(&f.lane),
+                        "text" | "paragraph" | "check" | "date" => f.lane.is_empty(),
+                        _ => false,
+                    }
+            })
+    }
     pub fn valid_task(&self, t: &Task) -> bool {
         t.id > 0
             && t.id < self.next
@@ -204,6 +251,31 @@ impl Board {
             && t.blocked_by.as_ref().is_none_or(|ids| {
                 unique(ids) && ids.iter().all(|&n| n > 0 && n != t.id && n < self.next)
             })
+            && self.valid_fields(&t.fields)
+            && t.fields
+                .iter()
+                .all(|local| local.tag.is_empty() && !self.fields.iter().any(|f| f.id == local.id))
+            && t.values.iter().all(|(id, value)| {
+                self.fields
+                    .iter()
+                    .chain(&t.fields)
+                    .find(|f| f.id == *id)
+                    .is_some_and(|f| match f.kind.as_str() {
+                        "move" => {
+                            value.len() <= 35 && chrono::DateTime::parse_from_rfc3339(value).is_ok()
+                        }
+                        "date" => {
+                            value.len() == 10
+                                && value
+                                    .parse::<chrono::NaiveDate>()
+                                    .is_ok_and(|d| d.to_string() == *value)
+                        }
+                        "check" => value == "true",
+                        "text" => value.encode_utf16().count() <= 500,
+                        "paragraph" => value.encode_utf16().count() <= 50000,
+                        _ => false,
+                    })
+            })
             && unique(&t.tags)
             && t.tags.iter().all(|tag| self.tags.contains(tag))
     }
@@ -219,6 +291,7 @@ impl Board {
             || self.lanes.is_empty()
             || !names(&self.lanes, 200)
             || !names(&self.tags, 200)
+            || !self.valid_fields(&self.fields)
             || !names(&self.modules, 200)
             || self
                 .options

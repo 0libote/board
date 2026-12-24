@@ -5,6 +5,7 @@ import type { Workspace } from "../src/generated";
 test("owner edits persist, stale writes roll back, and logout revokes access", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const credentials = async () => {
@@ -388,9 +389,9 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Card fields").click();
     await toggle("Priority").uncheck();
     await expect(preview.locator(".priority")).toHaveCount(0);
-    await expect(button("Add field")).toHaveCount(0);
+    await expect(button("Add field")).toBeVisible();
     await expect(page.getByText("Custom fields", { exact: true })).toHaveCount(
-      0,
+      1,
     );
     await button("Next preview").click();
     await expect(preview).toContainText("Changed elsewhere");
@@ -572,6 +573,69 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Close").click();
     await page.reload();
     await expect(card.locator(".card-tag")).toHaveCount(0);
+  });
+
+  await test.step("combine shared tag fields with a private card layout", async () => {
+    await button("Board settings").click();
+    await button("Card fields").click();
+    const dialog = page.getByRole("dialog", { name: "Customize field" });
+    const add = async (
+      label: string,
+      type: string,
+      position: string,
+      tag?: string,
+    ) => {
+      await button("Add field").click();
+      await dialog.getByLabel("Field label").fill(label);
+      await dialog.getByLabel("Field type").selectOption(type);
+      await dialog.getByLabel("Placement").selectOption(position);
+      if (tag) await dialog.getByLabel("Show on").selectOption({ label: tag });
+      if (type === "move")
+        await dialog.getByLabel("Move to").selectOption({ index: 2 });
+      await dialog.getByRole("button", { name: "Add field" }).click();
+    };
+    await add("Test plan", "paragraph", "below", "QA");
+    await add("Review at", "move", "side", "QA");
+    await button("Save changes").click();
+    await card.click();
+    const plan = page.getByLabel("Test plan", { exact: true });
+    await expect(plan).toHaveCount(0);
+    const qa = page
+      .getByRole("group", { name: "Tags" })
+      .getByRole("button", { name: "QA", exact: true });
+    await qa.click();
+    await plan.fill("Verify the fix");
+    await page
+      .getByLabel("Review at", { exact: true })
+      .fill("2099-12-03T12:30");
+    await qa.click();
+    await expect(plan).toHaveCount(0);
+    await page.getByText("Fields for this card only").click();
+    await add("Reference", "text", "top");
+    await page.getByLabel("Reference", { exact: true }).fill("ABC");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await page.reload();
+    await card.click();
+    await expect(page.getByLabel("Reference", { exact: true })).toHaveValue(
+      "ABC",
+    );
+    await expect(plan).toHaveCount(0);
+    await qa.click();
+    await expect(plan).toHaveValue("Verify the fix");
+    await expect(page.getByLabel("Review at", { exact: true })).toHaveValue(
+      "2099-12-03T12:30",
+    );
+    const status = page.getByRole("dialog").getByLabel("Status");
+    const original = await status.inputValue();
+    const target = await status.locator("option").nth(1).innerText();
+    await page
+      .getByLabel("Review at", { exact: true })
+      .fill("2020-01-01T09:00");
+    await expect(page.getByLabel("Review at", { exact: true })).toHaveValue("");
+    await expect(status).toHaveValue(target);
+    await status.selectOption(original);
+    await qa.click();
+    await button("Close").click();
   });
 
   await test.step("save board settings and move and remove a card", async () => {

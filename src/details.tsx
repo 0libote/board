@@ -1,10 +1,13 @@
 import type { Board, Task } from "./generated";
 import type { InputField, Editor } from "./ui";
 type ChangeValue = string | boolean | string[] | number[] | null;
-type EventRow = { at: string; changes: [string, ChangeValue, ChangeValue][] };
+type EventRow = {
+  at: string;
+  changes: [string, ChangeValue, ChangeValue, string?][];
+};
 import React, { useState, useEffect } from "react";
 const Preview = React.lazy(() => import("./preview"));
-import { dependents, validTags } from "./model";
+import { dependents, validTags, withValue } from "./model";
 export function Notes({
   draft,
   edit,
@@ -147,6 +150,25 @@ export function History({
       <p>{events === null ? "Loading history…" : "Unable to load history."}</p>
     );
   if (!events.length) return <p>No recorded changes yet.</p>;
+  const custom = new Map(
+    [...(p.fields ?? []), ...(draft.fields ?? [])].map((f) => [
+      "field:" + f.id,
+      f,
+    ]),
+  );
+  const labels = new Map(
+    events.flatMap((e) =>
+      e.changes.map(([key, , , label]) => [key, label] as const),
+    ),
+  );
+  const name = (key: string) =>
+    custom.get(key)?.label ?? labels.get(key) ?? fieldName(key);
+  const canRestore = (k: string, v: ChangeValue) => {
+    const f = custom.get(k);
+    if (k.startsWith("field:"))
+      return !!f && f.kind !== "move" && (!f.tag || draft.tags.includes(f.tag));
+    return valid(p, k, v, draft.id);
+  };
   const fields = new Set(
     events.flatMap((event) => event.changes.map(([key]) => key)),
   );
@@ -177,7 +199,7 @@ export function History({
           <option value="">All fields</option>
           {Array.from(fields).map((key) => (
             <option key={key} value={key}>
-              {fieldName(key)}
+              {name(key)}
             </option>
           ))}
         </select>
@@ -212,7 +234,7 @@ export function History({
                         </details>
                       ) : (
                         <>
-                          <b>{fieldName(k)}</b>
+                          <b>{name(k)}</b>
                           <p>
                             {from !== null && display(from) + " → "}
                             {display(to)}
@@ -220,12 +242,22 @@ export function History({
                         </>
                       )}
                     </div>
-                    {valid(p, k, from, draft.id) && (
+                    {canRestore(k, from) && (
                       <button
                         type="button"
-                        onClick={() => restore({ ...draft, [k]: from })}
+                        onClick={() =>
+                          restore(
+                            custom.has(k)
+                              ? withValue(
+                                  draft,
+                                  custom.get(k)!.id,
+                                  String(from ?? ""),
+                                )
+                              : { ...draft, [k]: from },
+                          )
+                        }
                       >
-                        Restore {fieldName(k).toLowerCase()}
+                        Restore {name(k).toLowerCase()}
                       </button>
                     )}
                   </div>

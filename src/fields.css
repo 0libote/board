@@ -1,0 +1,101 @@
+.field-dialog form,
+.field-dialog label,
+.field-builder,
+.custom-field > span {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field-dialog form {
+  gap: 16px;
+}
+.field-dialog label,
+.custom-field {
+  text-transform: none;
+  color: var(--text);
+}
+.field-dialog input {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px;
+  border-radius: 8px;
+}
+.field-dialog small,
+.custom-field small,
+.field-row small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  display: block;
+  line-height: 1.45;
+}
+.field-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px;
+}
+.field-row button {
+  padding: 6px;
+}
+.field-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.field-row button:first-child svg {
+  flex-shrink: 0;
+}
+.field-builder > button {
+  color: var(--tone);
+  align-self: flex-start;
+}
+.local-fields summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.local-fields .field-builder {
+  margin-top: 8px;
+}
+.inspector .custom-field {
+  display: grid;
+  grid-template-columns: minmax(76px, 26%) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.custom-field > span:first-child {
+  padding-top: 7px;
+  gap: 2px;
+  font-weight: 550;
+}
+.inspector .custom-field textarea {
+  min-height: 80px;
+  margin: 0;
+}
+.custom-field input,
+.custom-field textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.inspector .custom-field input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 7px;
+  accent-color: var(--accent);
+}
+@media (max-width: 480px) {
+  .inspector .custom-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .field-row button:first-child svg {
+    display: none;
+  }
+}

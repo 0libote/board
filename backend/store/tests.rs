@@ -413,3 +413,74 @@ fn upgrades_remove_fields_and_keep_tags_and_unrelated_history() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn custom_fields_validate_definitions_and_individual_card_writes() -> Result<()> {
+    let dir = tempdir()?;
+    let mut db = open(&dir.path().join("board.sqlite"))?;
+    let mut state = read(&db)?;
+    let board = &mut state.projects[0];
+    let field: crate::model::CardField = serde_json::from_value(json!({
+        "id":"f-ref","kind":"text","position":"above","lane":"","tag":"Bug","label":"Reference"
+    }))?;
+    board.fields.push(field.clone());
+    board.fields.push(field.clone());
+    assert!(!board.valid());
+    board.fields.pop();
+    board.fields[0].tag = "Missing".into();
+    assert!(!board.valid());
+    board.fields[0] = field;
+    assert_eq!(save(&mut db, state)?, 204);
+    let mut item = demo().items.remove(0);
+    item.id = 1;
+    item.tags = vec!["Bug".into()];
+    item.lane = "Backlog".into();
+    item.module.clear();
+    item.blocked_by = None;
+    item.values.insert("f-ref".into(), "one".into());
+    assert_eq!(
+        write_task(
+            &mut db,
+            None,
+            TaskEdit {
+                revision: 1,
+                item: item.clone()
+            },
+            None
+        )?,
+        204
+    );
+    item.values.insert("f-unknown".into(), "bad".into());
+    assert_eq!(
+        write_task(
+            &mut db,
+            Some(1),
+            TaskEdit {
+                revision: 2,
+                item: item.clone()
+            },
+            None
+        )?,
+        422
+    );
+    item.values.remove("f-unknown");
+    item.values.insert("f-ref".into(), "two".into());
+    assert_eq!(
+        write_task(
+            &mut db,
+            Some(1),
+            TaskEdit {
+                revision: 2,
+                item: item.clone()
+            },
+            None
+        )?,
+        204
+    );
+    assert_eq!(task(&db, 1)?, Some(item));
+    assert_eq!(
+        history(&db, "TASK", 1)?[0]["changes"],
+        json!([["field:f-ref", "one", "two", "Reference"]])
+    );
+    Ok(())
+}

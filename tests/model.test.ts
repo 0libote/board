@@ -133,3 +133,41 @@ test("presets assign old columns to chosen destinations", () => {
     "Finished",
   ]);
 });
+
+test("tag deletion drops only its shared answers, including on archived cards", () => {
+  const p = board();
+  const shared = {
+    id: "f-a",
+    label: "Notes",
+    kind: "text",
+    position: "above",
+    tag: "Design",
+    lane: "",
+  } as const;
+  p.fields = [shared];
+  const item = p.items[0];
+  item.archived = true;
+  item.fields = [
+    { ...shared, id: "f-b", tag: "", kind: "move", lane: "Backlog" },
+  ];
+  item.customValues = {
+    "f-a": "Keep on rename",
+    "f-b": "2030-01-01T12:00:00Z",
+  };
+  const renamed = changeGroup(p, "tags", "Design", "Review");
+  expect(renamed.fields?.[0].tag).toBe("Review");
+  expect(renamed.items[0].customValues).toEqual(item.customValues);
+  const deleted = changeGroup(renamed, "tags", "Review", "");
+  expect(deleted.fields).toEqual([]);
+  expect(deleted.items[0].customValues).toEqual({
+    "f-b": "2030-01-01T12:00:00Z",
+  });
+  const columns = initialColumns(deleted);
+  columns[0].name = "Ready";
+  const next = applyColumns({ ...deleted, options: settings }, columns, {
+    start: 0,
+    progress: 1,
+    done: 3,
+  });
+  expect(next.items[0].fields?.[0].lane).toBe("Ready");
+});

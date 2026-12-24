@@ -3,6 +3,7 @@ mod auth;
 mod live;
 mod mcp;
 mod model;
+mod schedule;
 mod store;
 use axum::{
     Json, Router,
@@ -266,6 +267,7 @@ async fn main() -> anyhow::Result<()> {
     let integrations = mcp::routes(&db)?;
     let configured = auth::status(&db, "")?["setup"] == false;
     let db = Arc::new(Mutex::new(db));
+    schedule::spawn(db.clone());
     let app = Router::new()
         .merge(live)
         .merge(integrations)

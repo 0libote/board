@@ -1,10 +1,12 @@
+import { CardFields, FieldBuilder } from "./fields";
 import { Confirmation } from "./confirmation";
-import type { Task, Board } from "./generated";
+import type { CardField, Task, Board } from "./generated";
 import type { Editor, InputField, Save, Update, View } from "./ui";
 import type { LucideIcon } from "lucide-react";
 import React, { useState } from "react";
 import { Notes, History, Dependencies } from "./details";
 import {
+  keepValues,
   removeItem,
   blocked,
   doneLane,
@@ -274,6 +276,9 @@ export function ItemEditor({
   close: () => void;
 }) {
   const [history, tab] = useState(false);
+  const custom = (position: CardField["position"]) => (
+    <CardFields {...{ p, draft, edit, position }} />
+  );
   const selected = draft.tags;
   const [tagQuery, setTagQuery] = useState("");
   const available = [...new Set([...p.tags, ...selected])];
@@ -354,8 +359,10 @@ export function ItemEditor({
             placeholder={noun(p) + " title"}
             {...field("title")}
           />
+          {custom("top")}
           <div className="item-body">
             <div className="item-content">
+              {custom("above")}
               {enabled(p, "Notes") && (
                 <Notes
                   previewInitially={existing && !editNotes}
@@ -364,6 +371,7 @@ export function ItemEditor({
                   field={field}
                 />
               )}
+              {custom("below")}
               {p.items.some((i) => i.id !== draft.id) &&
                 enabled(p, "Dependencies") && (
                   <Dependencies p={p} draft={draft} edit={edit} />
@@ -394,6 +402,7 @@ export function ItemEditor({
                   </div>
                 )}
               </div>
+              {custom("side")}
               {enabled(p, "Tags") && (
                 <>
                   Tags
@@ -446,6 +455,17 @@ export function ItemEditor({
                   </div>
                 </>
               )}
+              {custom("bottom")}
+              <details className="local-fields">
+                <summary>Fields for this card only</summary>
+                <FieldBuilder
+                  fields={draft.fields ?? []}
+                  lanes={Object.fromEntries(p.lanes.map((l) => [l, l]))}
+                  change={(fields) =>
+                    edit(keepValues({ ...draft, fields }, p.fields ?? []))
+                  }
+                />
+              </details>
             </div>
           </div>
           <div className="actions editor-actions">

@@ -1,3 +1,4 @@
+import { FieldBuilder } from "./fields";
 import { Confirmation } from "./confirmation";
 import { Integrations } from "./mcp";
 import { Plug } from "lucide-react";
@@ -29,6 +30,8 @@ import { Appearance } from "./pages";
 import { Display } from "./board";
 import { CardContent, Select, priorities } from "./items";
 import {
+  keepValues,
+  newFieldId,
   day,
   layoutMapping,
   initialColumns,
@@ -217,9 +220,17 @@ export function SettingsPanel({
   const options = boardOptions(draft);
   const patch = (values: Partial<Options>) =>
     edit({ ...draft, options: { ...options, ...values } });
+  const [layout, setLayout] = useState(
+    () =>
+      p.fields?.map((f) => ({
+        ...f,
+        lane: f.lane ? String(p.lanes.indexOf(f.lane)) : "",
+      })) ?? [],
+  );
   const [rows, setRows] = useState(() =>
     p.tags.map((original) => ({
       original,
+      key: original,
       name: original,
       color: tagColor(p, original),
     })),
@@ -247,7 +258,10 @@ export function SettingsPanel({
     if (!name) return;
     if (tags.some((t) => t.toLowerCase() === name.toLowerCase()))
       return fail("Card fields", "That tag already exists.");
-    setRows([...rows, { original: "", name, color: tagColor(p, name) }]);
+    setRows([
+      ...rows,
+      { original: "", key: newFieldId(), name, color: tagColor(p, name) },
+    ]);
     setNewTag("");
     warn("");
   }
@@ -266,16 +280,33 @@ export function SettingsPanel({
         limits: {},
       },
     };
-    const keep = rows.filter((row) => counts.has(row.original));
+    const keep = rows.filter(
+      (row) =>
+        counts.has(row.original) || layout.some((f) => f.tag === row.key),
+    );
+    const targets = layoutMapping(p, initialColumns(next));
+    setLayout(
+      layout.map((f) => {
+        if (!f.lane) return f;
+        const source = columns.find((c) => String(c.id) === f.lane);
+        const lane = source?.original ?? p.lanes[0];
+        return { ...f, lane: String(targets.get(lane)) };
+      }),
+    );
     setRows([
       ...kinds
         .filter((name) => !keep.some((r) => r.name === name))
-        .map((name) => ({ name, original: "", color: tagColor(p, name) })),
+        .map((name) => ({
+          name,
+          original: "",
+          key: newFieldId(),
+          color: tagColor(p, name),
+        })),
       ...keep,
     ]);
     edit(next);
     setNewTag("");
-    setMapping(layoutMapping(p, initialColumns(next)));
+    setMapping(targets);
     setColumns(initialColumns(next));
     setRoles(rolesFor(next));
     warn("");
@@ -345,14 +376,20 @@ export function SettingsPanel({
         "Card fields",
         "Give each tag a unique name of up to 200 characters.",
       );
+    const fields = layout.map((f) => ({
+      ...f,
+      tag: rows.find((row) => row.key === f.tag)?.name.trim() ?? "",
+      lane: columns.find((c) => String(c.id) === f.lane)?.name.trim() ?? "",
+    }));
     const next = applyColumns(
       {
         ...draft,
         name,
         tags,
         tagColors,
+        fields,
         items: draft.items.map((item) => ({
-          ...item,
+          ...keepValues(item, fields),
           tags: item.tags.flatMap((tag) => renamed.get(tag) || []),
         })),
         options: {
@@ -530,6 +567,17 @@ export function SettingsPanel({
                 crowded columns without blocking moves.
               </small>
               {columns.map((c, j) => {
+                const target =
+                  layout.some((f) => f.lane === String(c.id)) ||
+                  p.items.some((i) =>
+                    i.fields?.some(
+                      (f) =>
+                        f.lane &&
+                        (mapping
+                          ? mapping.get(f.lane) === c.id
+                          : f.lane === c.original),
+                    ),
+                  );
                 const used = p.items.filter((i) =>
                   mapping
                     ? mapping.get(i.lane) === c.id
@@ -579,11 +627,13 @@ export function SettingsPanel({
                     <button
                       type="button"
                       title={
-                        used
-                          ? "Move all cards, including archived cards, before removing this column"
-                          : "Remove column"
+                        target
+                          ? "Change scheduled move destinations before removing this column"
+                          : used
+                            ? "Move all cards, including archived cards, before removing this column"
+                            : "Remove column"
                       }
-                      disabled={!!used || columns.length === 1}
+                      disabled={target || !!used || columns.length === 1}
                       onClick={() => remove(c)}
                     >
                       <Trash2 />
@@ -645,14 +695,33 @@ export function SettingsPanel({
                   </label>
                 ))}
               </div>
+              <h3>Custom fields</h3>
+              <small>
+                Show a field on every card or only with a specific tag. Each
+                card keeps its own answers. Removing a tag from a card hides its
+                fields and pauses its moves.
+              </small>
+              <FieldBuilder
+                fields={layout}
+                change={setLayout}
+                tags={Object.fromEntries(
+                  rows.map((row) => [row.key, row.name.trim()]),
+                )}
+                lanes={Object.fromEntries(
+                  columns.map((c) => [c.id, c.name.trim()]),
+                )}
+              />
               <h3>Tags</h3>
               {removing !== null && (
                 <Confirmation
                   title={"Remove “" + rows[removing].name + "”?"}
-                  description="Saving changes will remove this tag from every card, including archived cards."
+                  description="Saving removes this tag, its custom fields, their values and pending moves from all cards, including archived cards."
                   action="Remove tag"
                   onCancel={() => setRemoving(null)}
                   onConfirm={() => {
+                    setLayout(
+                      layout.filter((f) => f.tag !== rows[removing].key),
+                    );
                     setRows(rows.filter((_, i) => i !== removing));
                     setRemoving(null);
                   }}
@@ -690,7 +759,11 @@ export function SettingsPanel({
                         type="button"
                         aria-label={"Remove " + name}
                         onClick={() => {
-                          if (count) setRemoving(index);
+                          if (
+                            count ||
+                            layout.some((f) => f.tag === rows[index].key)
+                          )
+                            setRemoving(index);
                           else setRows(rows.filter((_, i) => i !== index));
                         }}
                       >

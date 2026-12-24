@@ -118,6 +118,20 @@ fn record(
     }
     let mut changes = Vec::new();
     if let Some(before) = prior {
+        if before.values != item.values {
+            for field in board.fields.iter().chain(&item.fields) {
+                let from = before.values.get(&field.id);
+                let to = item.values.get(&field.id);
+                if from != to {
+                    changes.push(json!([
+                        format!("field:{}", field.id),
+                        from,
+                        to,
+                        field.label
+                    ]));
+                }
+            }
+        }
         let a = serde_json::to_value(before)?;
         let b = serde_json::to_value(item)?;
         for field in [
