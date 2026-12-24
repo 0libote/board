@@ -1,3 +1,4 @@
+import { TagEditor } from "./tag-editor";
 import { Consent } from "./mcp";
 import { Confirmation } from "./confirmation";
 import type { Task, Board as Project, Workspace } from "./generated";
@@ -17,7 +18,7 @@ import { SettingsPanel } from "./settings";
 import { Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
 import { doneLane, noun, plural, tagColor, enabled } from "./model";
-import { Pin, ChevronUp } from "lucide-react";
+import { Pin, ChevronUp, Pencil } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
@@ -80,8 +81,8 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
   const [draft, edit] = useState<Task>(() => make());
   const [settingsDraft, editSettings] = useState(p);
   const [groupName, setGroupName] = useState("");
-  function addGroup(group: Group) {
-    setGroupName("");
+  function addGroup(group: Group, original = "") {
+    setGroupName(original);
     show(group);
   }
   const [auto, setAuto] = useState(false);
@@ -95,6 +96,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
     !!error ||
     dirty ||
     dialog === "settings" ||
+    dialog === "tags" ||
     (dialog === "item" && !saved);
   const inspected = dialog === "item" || dialog === "context" ? draft.id : null;
   const [latest, setLatest] = useState(initial.revision);
@@ -423,26 +425,37 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                   </div>
                   {!folded.includes(group) &&
                     p[group].map((name) => (
-                      <button
-                        className={filter[group] === name ? "active" : ""}
+                      <div
+                        className={group === "tags" ? "sidebar-tag" : undefined}
                         key={name}
-                        onClick={() =>
-                          navigate("Work items", {
-                            [group]: filter[group] === name ? "" : name,
-                          })
-                        }
                       >
-                        {group === "modules" ? (
-                          <Box />
-                        ) : (
-                          <i
-                            style={{
-                              background: tagColor(p, name),
-                            }}
+                        <button
+                          className={filter[group] === name ? "active" : ""}
+                          onClick={() =>
+                            navigate("Work items", {
+                              [group]: filter[group] === name ? "" : name,
+                            })
+                          }
+                        >
+                          {group === "modules" ? (
+                            <Box />
+                          ) : (
+                            <i
+                              style={{
+                                background: tagColor(p, name),
+                              }}
+                            />
+                          )}
+                          {name}
+                        </button>
+                        {group === "tags" && (
+                          <IconButton
+                            label={"Customize " + name}
+                            icon={Pencil}
+                            onClick={() => addGroup("tags", name)}
                           />
                         )}
-                        {name}
-                      </button>
+                      </div>
                     ))}
                 </section>
               ))}
@@ -663,7 +676,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 context: p.key + "-" + draft.id,
                 settings: "Board settings",
                 modules: "Add module",
-                tags: "Add tag",
+                tags: groupName ? "Edit tag" : "Add tag",
                 filter: "Filter " + plural(p).toLowerCase(),
                 sort: "Sort by",
                 options: "Board options",
@@ -823,22 +836,34 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                 </div>
               </>
             )}
-            {(dialog === "modules" || dialog === "tags") && (
+            {dialog === "tags" && (
+              <TagEditor
+                p={p}
+                original={groupName}
+                close={close}
+                save={async (board, name) => {
+                  if ((await save(board)) && groupName && groupName !== name) {
+                    setFilter({
+                      ...filter,
+                      tags: filter.tags === groupName ? name : filter.tags,
+                      additionalTag:
+                        filter.additionalTag === groupName
+                          ? name
+                          : filter.additionalTag,
+                    });
+                  }
+                }}
+              />
+            )}
+            {dialog === "modules" && (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const name = groupName.trim();
                   if (!name) return setError("Enter a name.");
-                  const group = dialog;
-                  if (
-                    group === "tags"
-                      ? p.tags.some(
-                          (t) => t.toLowerCase() === name.toLowerCase(),
-                        )
-                      : p.modules.includes(name)
-                  )
+                  if (p.modules.includes(name))
                     return setError("Name already exists.");
-                  await save({ ...p, [group]: [...p[group], name] });
+                  await save({ ...p, modules: [...p.modules, name] });
                 }}
               >
                 <label>
@@ -846,7 +871,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                   <input
                     required
                     autoFocus
-                    maxLength={dialog === "tags" ? 200 : 48}
+                    maxLength={48}
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
                   />

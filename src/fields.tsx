@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clock, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Board, CardField, Task } from "./generated";
 import type { Editor } from "./ui";
 import { Confirmation } from "./confirmation";
@@ -25,21 +25,24 @@ type Choices = Record<string, string>;
 type Setup = {
   fields: CardField[];
   change: (fields: CardField[]) => void;
+  tagFields?: CardField[];
+  limit?: number;
   tags?: Choices;
   lanes: Choices;
 };
-function FieldDialog({
-  field,
+function FieldControls({
+  draft,
+  set,
+  locked,
   tags,
   lanes,
-  save,
-  close,
+  inline = false,
 }: Pick<Setup, "tags" | "lanes"> & {
-  field: CardField;
-  save: (field: CardField) => void;
-  close: () => void;
+  draft: CardField;
+  set: (field: CardField) => void;
+  locked: boolean;
+  inline?: boolean;
 }) {
-  const [draft, set] = useState(field);
   function choice(
     title: string,
     key: "position" | "tag" | "lane" | "kind",
@@ -50,7 +53,7 @@ function FieldDialog({
         {title}
         <select
           required={key === "lane"}
-          disabled={key === "kind" && !!field.id}
+          disabled={key === "kind" && locked}
           value={draft[key]}
           onChange={(e) => set({ ...draft, [key]: e.target.value })}
         >
@@ -64,6 +67,47 @@ function FieldDialog({
       </label>
     );
   }
+  return (
+    <>
+      <label>
+        Field label
+        <input
+          autoFocus={!inline || !draft.label}
+          required
+          pattern=".*\S.*"
+          maxLength={100}
+          placeholder="e.g. Review notes"
+          value={draft.label}
+          onChange={(e) => set({ ...draft, label: e.target.value })}
+        />
+      </label>
+      {choice("Field type", "kind", kinds)}
+      {tags && choice("Show on", "tag", { "": "All cards", ...tags })}
+      {choice("Placement", "position", positions)}
+      {draft.kind === "move" && (
+        <>
+          {choice("Move to", "lane", lanes)}
+          <small>
+            Set a date and time on each card. The server moves it once, even
+            when the board is closed.
+          </small>
+        </>
+      )}
+    </>
+  );
+}
+function FieldDialog({
+  field,
+  tags,
+  lanes,
+  save,
+  close,
+}: Pick<Setup, "tags" | "lanes"> & {
+  field: CardField;
+  save: (field: CardField) => void;
+  close: () => void;
+}) {
+  const [draft, set] = useState(field);
   return createPortal(
     <dialog
       className="confirmation field-dialog"
@@ -88,29 +132,13 @@ function FieldDialog({
         }}
       >
         <h2>{field.id ? "Edit field" : "Add field"}</h2>
-        <label>
-          Field label
-          <input
-            autoFocus
-            required
-            maxLength={100}
-            placeholder="e.g. Review notes"
-            value={draft.label}
-            onChange={(e) => set({ ...draft, label: e.target.value })}
-          />
-        </label>
-        {choice("Field type", "kind", kinds)}
-        {tags && choice("Show on", "tag", { "": "All cards", ...tags })}
-        {choice("Placement", "position", positions)}
-        {draft.kind === "move" && (
-          <>
-            {choice("Move to", "lane", lanes)}
-            <small>
-              Set a date and time on each card. The server moves it once, even
-              when the board is closed.
-            </small>
-          </>
-        )}
+        <FieldControls
+          draft={draft}
+          set={set}
+          lanes={lanes}
+          tags={tags}
+          locked={!!field.id}
+        />
         <div className="actions">
           <button type="button" onClick={close}>
             Cancel
@@ -125,9 +153,29 @@ function FieldDialog({
   );
 }
 
-export function FieldBuilder({ fields, change, tags, lanes }: Setup) {
+export function FieldBuilder({
+  fields,
+  change,
+  tags,
+  lanes,
+  tagFields,
+  limit = 100,
+}: Setup) {
   const [editing, set] = useState<CardField>();
   const [removing, remove] = useState<CardField>();
+  function add(kind: CardField["kind"]) {
+    const move = kind === "move";
+    const field: CardField = {
+      id: tagFields ? newFieldId() : "",
+      label: move ? "Move at" : "",
+      kind,
+      position: move ? "side" : "above",
+      tag: "",
+      lane: "",
+    };
+    if (tagFields) change([...fields, field]);
+    else set(field);
+  }
   function move(i: number, step: number) {
     const next = fields.slice();
     next.splice(i + step, 0, ...next.splice(i, 1));
@@ -136,69 +184,88 @@ export function FieldBuilder({ fields, change, tags, lanes }: Setup) {
   return (
     <div className="field-builder">
       {fields.map((f, i) => (
-        <div key={f.id} className="field-row">
-          <button
-            type="button"
-            onClick={() => set(f)}
-            aria-label={"Edit " + f.label}
-          >
-            <Pencil />
-            <span>
-              {f.label}
-              <small>
-                {[
-                  f.tag ? tags?.[f.tag] : tags ? "All cards" : "",
-                  kinds[f.kind],
-                  lanes[f.lane],
-                  positions[f.position],
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </small>
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={!i}
-            aria-label={"Move " + f.label + " up"}
-            onClick={() => move(i, -1)}
-          >
-            <ArrowUp />
-          </button>
-          <button
-            type="button"
-            disabled={i === fields.length - 1}
-            aria-label={"Move " + f.label + " down"}
-            onClick={() => move(i, 1)}
-          >
-            <ArrowDown />
-          </button>
-          <button
-            type="button"
-            aria-label={"Remove field " + f.label}
-            onClick={() => remove(f)}
-          >
-            <Trash2 />
-          </button>
+        <div key={f.id} className={tagFields ? "tag-field" : "field-row"}>
+          {tagFields ? (
+            <div className="tag-controls">
+              <FieldControls
+                inline
+                draft={f}
+                set={(next) =>
+                  change(fields.map((field) => (field === f ? next : field)))
+                }
+                lanes={lanes}
+                locked={tagFields.some((saved) => saved.id === f.id)}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => set(f)}
+              aria-label={"Edit " + f.label}
+            >
+              <Pencil />
+              <span>
+                {f.label}
+                <small>
+                  {[
+                    f.tag ? tags?.[f.tag] : tags ? "All cards" : "",
+                    kinds[f.kind],
+                    lanes[f.lane],
+                    positions[f.position],
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+            </button>
+          )}
+          <div className="field-actions">
+            <button
+              type="button"
+              disabled={!i}
+              aria-label={"Move " + f.label + " up"}
+              onClick={() => move(i, -1)}
+            >
+              <ArrowUp />
+            </button>
+            <button
+              type="button"
+              disabled={i === fields.length - 1}
+              aria-label={"Move " + f.label + " down"}
+              onClick={() => move(i, 1)}
+            >
+              <ArrowDown />
+            </button>
+            <button
+              type="button"
+              aria-label={"Remove field " + f.label}
+              onClick={() =>
+                tagFields && !tagFields.some((saved) => saved.id === f.id)
+                  ? change(fields.filter((field) => field !== f))
+                  : remove(f)
+              }
+            >
+              <Trash2 />
+            </button>
+          </div>
         </div>
       ))}
-      <button
-        type="button"
-        disabled={fields.length >= 100}
-        onClick={() =>
-          set({
-            id: "",
-            label: "",
-            tag: "",
-            kind: "text",
-            position: "above",
-            lane: "",
-          })
-        }
-      >
-        <Plus />
-        Add field
-      </button>
+      {fields.length >= limit ? (
+        <small>Field limit reached.</small>
+      ) : (
+        <div className="field-add">
+          <button type="button" onClick={() => add("text")}>
+            <Plus />
+            Add field
+          </button>
+          {tagFields && (
+            <button type="button" onClick={() => add("move")}>
+              <Clock />
+              Schedule a move
+            </button>
+          )}
+        </div>
+      )}
       {editing && (
         <FieldDialog
           field={editing}
@@ -219,7 +286,7 @@ export function FieldBuilder({ fields, change, tags, lanes }: Setup) {
         <Confirmation
           title={"Remove “" + removing.label + "”?"}
           description={
-            tags
+            tags || tagFields
               ? "Saving removes this field, its values and any pending moves from all cards."
               : "This removes the field and its value from this card."
           }

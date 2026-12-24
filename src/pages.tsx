@@ -274,13 +274,13 @@ export function Dashboard({
   navigate: Navigate;
   open: (item: Task) => void;
   save: Save;
-  addGroup: (group: Group) => void;
+  addGroup: (group: Group, original?: string) => void;
 }) {
+  const [search, setSearch] = useState("");
   const [removing, setRemoving] = useState<string>();
   const [editing, setEditing] = useState<{
     name: string;
     old: string;
-    color: string;
   } | null>(null);
   const items = activeItems(p);
   if (page === "Overview")
@@ -342,6 +342,9 @@ export function Dashboard({
     );
   const group = page === "Tags" ? "tags" : "modules";
   const tags = group === "tags";
+  const names = p[group].filter(
+    (name) => !tags || name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
     <div className="dashboard">
       <h1>{page}</h1>
@@ -364,63 +367,70 @@ export function Dashboard({
           }}
         />
       )}
-      <button
-        className="primary"
-        onClick={() => {
-          addGroup(group);
-        }}
-      >
-        <Plus />
-        Add {group.slice(0, -1)}
-      </button>
+      {tags && (
+        <p>
+          Choose a tag to see its cards. Edit it to change its color, fields or
+          scheduled moves.
+        </p>
+      )}
+      <div className="tag-tools">
+        {tags && (search || p.tags.length > 5) && (
+          <input
+            type="search"
+            aria-label="Search tags"
+            placeholder="Search tags"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        )}
+        <button
+          className="primary"
+          onClick={() => {
+            addGroup(group);
+          }}
+        >
+          <Plus />
+          Add {group.slice(0, -1)}
+        </button>
+      </div>
+      {tags && !names.length && search.trim() && (
+        <p>
+          No tags found.{" "}
+          <button onClick={() => setSearch("")}>Clear search</button>
+        </p>
+      )}
       <div className="panels">
-        {p[group].map((name) => {
+        {names.map((name) => {
+          const fields = tags
+            ? p.fields?.filter((f) => f.tag === name)
+            : undefined;
           const color = tagColor(p, name);
           const scoped = items.filter((i) =>
             tags ? i.tags.includes(name) : i.module === name,
           );
           const clash = (value: string) =>
-            value !== name &&
-            p[group].some(
-              (v) =>
-                v !== name &&
-                (tags ? v.toLowerCase() === value.toLowerCase() : v === value),
-            );
+            value !== name && p.modules.includes(value);
           return (
             <section key={name}>
-              {editing?.old === name ? (
+              {!tags && editing?.old === name ? (
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const next = editing.name.trim();
                     if (!next || clash(next)) return;
-                    if (
-                      await save(
-                        changeGroup(p, group, name, next, editing.color),
-                      )
-                    )
+                    if (await save(changeGroup(p, "modules", name, next)))
                       setEditing(null);
                   }}
                 >
                   <input
                     required
-                    maxLength={tags ? 200 : 48}
+                    maxLength={48}
                     aria-label="Name"
                     value={editing.name}
                     onChange={(e) =>
                       setEditing({ ...editing, name: e.target.value })
                     }
                   />
-                  {tags && (
-                    <input
-                      aria-label="Tag color"
-                      type="color"
-                      value={editing.color}
-                      onChange={(e) =>
-                        setEditing({ ...editing, color: e.target.value })
-                      }
-                    />
-                  )}
                   {clash(editing.name.trim()) && (
                     <small>Name already exists</small>
                   )}
@@ -443,7 +453,11 @@ export function Dashboard({
                     <IconButton
                       label={"Edit " + name}
                       icon={Pencil}
-                      onClick={() => setEditing({ old: name, name, color })}
+                      onClick={() =>
+                        tags
+                          ? addGroup("tags", name)
+                          : setEditing({ old: name, name })
+                      }
                     />
                     <IconButton
                       label={"Delete " + name}
@@ -452,6 +466,22 @@ export function Dashboard({
                     />
                   </div>
                   <Progress p={p} items={scoped} />
+                  {tags && (
+                    <button
+                      className="tag-summary"
+                      onClick={() => addGroup("tags", name)}
+                    >
+                      {fields?.length
+                        ? fields
+                            .map((f) =>
+                              f.kind === "move"
+                                ? f.label + " → " + f.lane
+                                : f.label,
+                            )
+                            .join(" · ")
+                        : "＋ Add fields or a scheduled move"}
+                    </button>
+                  )}
                 </>
               )}
             </section>

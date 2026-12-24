@@ -575,6 +575,48 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card.locator(".card-tag")).toHaveCount(0);
   });
 
+  await test.step("customize a tag from the sidebar in one save", async () => {
+    const sidebar = page.locator("aside");
+    await sidebar.getByRole("button", { name: "Add tag", exact: true }).click();
+    const dialog = page.locator('[data-panel="tags"]');
+    await dialog.getByLabel("Name", { exact: true }).fill("QA");
+    await expect(button("Create tag")).toBeDisabled();
+    await dialog.getByLabel("Name", { exact: true }).fill("Handoff");
+    await button("Add field").click();
+    await dialog.getByLabel("Field label").fill("Contact");
+    await button("Schedule a move").click();
+    await dialog.getByLabel("Move to").selectOption({ index: 2 });
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(dialog).toBeVisible();
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await button("Create tag").click();
+    await page.setViewportSize(desktop);
+    await button("Customize Handoff").click();
+    await expect(dialog.getByLabel("Field label").first()).toHaveValue(
+      "Contact",
+    );
+    await dialog.getByLabel("Name", { exact: true }).fill("Cancelled");
+    await button("Cancel").click();
+    await card.click();
+    const tag = page
+      .getByRole("group", { name: "Tags" })
+      .getByRole("button", { name: "Handoff", exact: true });
+    await tag.click();
+    await page.getByLabel("Contact", { exact: true }).fill("Alex");
+    await expect(page.getByLabel("Move at", { exact: true })).toBeVisible();
+    await button("Close").click();
+    await button("Customize Handoff").click();
+    await dialog.getByLabel("Field label").first().fill("Owner");
+    await button("Save").click();
+    await card.click();
+    await expect(page.getByLabel("Owner", { exact: true })).toHaveValue("Alex");
+    await tag.click();
+    await button("Close").click();
+  });
+
   await test.step("combine shared tag fields with a private card layout", async () => {
     await button("Board settings").click();
     await button("Card fields").click();
@@ -610,6 +652,14 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       .fill("2099-12-03T12:30");
     await qa.click();
     await expect(plan).toHaveCount(0);
+    await expect(page.getByText(/Scheduled moves paused/)).toBeVisible();
+    const search = page.getByLabel("Find or create tag");
+    await search.fill("QA");
+    await search.press("Enter");
+    await expect(page.getByText(/Scheduled moves paused/)).toHaveCount(0);
+    await search.fill("anything");
+    await qa.click();
+    await button("Clear tag search").click();
     await page.getByText("Fields for this card only").click();
     await add("Reference", "text", "top");
     await page.getByLabel("Reference", { exact: true }).fill("ABC");

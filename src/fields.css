@@ -42,16 +42,19 @@
 .field-row button {
   padding: 6px;
 }
-.field-row button:first-child {
+.field-row > button:first-child {
   flex: 1;
   min-width: 0;
   text-align: left;
   overflow-wrap: anywhere;
 }
-.field-row button:first-child svg {
+.field-row > button:first-child svg {
   flex-shrink: 0;
 }
-.field-builder > button {
+.field-actions {
+  display: flex;
+}
+.field-add > button {
   color: var(--tone);
   align-self: flex-start;
 }
@@ -95,7 +98,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
-  .field-row button:first-child svg {
+  .field-row > button:first-child svg {
     display: none;
   }
 }

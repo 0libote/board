@@ -12,6 +12,7 @@ import {
   initialColumns,
   layoutMapping,
   removeItem,
+  saveTag,
   validTags,
 } from "../src/model";
 
@@ -170,4 +171,29 @@ test("tag deletion drops only its shared answers, including on archived cards", 
     done: 3,
   });
   expect(next.items[0].fields?.[0].lane).toBe("Ready");
+});
+
+test("editing one tag preserves shared fields, order and answers on other tags", () => {
+  const p = board();
+  const field = {
+    id: "f-a",
+    tag: "Design",
+    label: "Brief",
+    position: "above",
+    kind: "text",
+    lane: "",
+  } as const;
+  const other = { ...field, id: "f-all", tag: "" };
+  const second = { ...field, id: "f-b" };
+  p.fields = [field, other, second];
+  p.items[0].customValues = { "f-a": "one", "f-b": "two", "f-all": "three" };
+  const next = saveTag(p, "Design", "Art", "#abcdef", [second, field]);
+  expect(next.fields.map((f) => f.id)).toEqual(["f-b", "f-all", "f-a"]);
+  expect(next.items[0].customValues).toEqual(p.items[0].customValues);
+  const updated = saveTag(next, "Art", "Art", "#abcdef", [field]);
+  expect(updated.items[0].customValues).toEqual({
+    "f-a": "one",
+    "f-all": "three",
+  });
+  expect(updated.fields.find((f) => f.id === "f-all")).toEqual(other);
 });

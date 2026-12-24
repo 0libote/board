@@ -245,3 +245,37 @@ export const boardOptions = (p: Board): Options =>
     template: "",
     priority: "Medium",
   };
+
+export function saveTag(
+  p: Board,
+  original: string,
+  name: string,
+  color: string,
+  edited: CardField[],
+) {
+  const next = original
+    ? changeGroup(p, "tags", original, name, color)
+    : {
+        ...p,
+        tags: [...p.tags, name],
+        tagColors: { ...p.tagColors, [name]: color },
+      };
+  // Preserve the slots occupied by other tags when reordering one tag's fields.
+  const pending = edited.map((field) => ({
+    ...field,
+    tag: name,
+    label: field.label.trim(),
+    lane: field.kind === "move" ? field.lane : "",
+  }));
+  const ids = new Set(pending.map((f) => f.id));
+  let index = 0;
+  const fields = (next.fields ?? []).flatMap((f) =>
+    f.tag !== name ? [f] : ids.has(f.id) ? [pending[index++]] : [],
+  );
+  fields.push(...pending.slice(index));
+  return {
+    ...next,
+    fields,
+    items: next.items.map((item) => keepValues(item, fields)),
+  };
+}

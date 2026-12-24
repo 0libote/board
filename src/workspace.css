@@ -370,15 +370,6 @@ aside svg {
 .shell .properties :is(select, input):hover {
   border-color: var(--line);
 }
-.inspector .choices i {
-  margin: 0;
-  width: 7px;
-  height: 7px;
-}
-.inspector .choices svg {
-  width: 12px;
-  height: 12px;
-}
 .editor-actions {
   margin-top: auto;
   position: sticky;
@@ -467,19 +458,4 @@ aside svg {
 .empty-archive svg {
   width: 32px;
   height: 32px;
-}
-
-.tag-search {
-  display: flex;
-  width: 100%;
-  gap: 4px;
-}
-.tag-search input {
-  min-width: 0;
-  flex: 1;
-  font-size: 12px;
-}
-.inspector .choices button {
-  overflow-wrap: anywhere;
-  max-width: 100%;
 }

@@ -1,0 +1,116 @@
+.shell .modal[data-panel="tags"] {
+  width: min(490px, 96vw);
+}
+.tag-identity,
+.sidebar-tag,
+.field-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tag-identity input[type="color"] {
+  width: 42px;
+  height: 40px;
+  padding: 4px;
+  cursor: pointer;
+}
+.tag-identity input:not([type="color"]),
+.sidebar-tag button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.sidebar-tag {
+  gap: 0;
+}
+.sidebar-tag .icon {
+  color: var(--muted);
+  padding: 5px;
+}
+.sidebar-tag .icon svg {
+  width: 14px;
+  height: 14px;
+}
+.tag-options {
+  display: grid;
+  gap: 10px;
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+  font-size: 14px;
+}
+.tag-editor small,
+.tag-summary {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.tag-editor .actions,
+.field-add {
+  flex-wrap: wrap;
+}
+.field-add button {
+  font-size: 13px;
+  background: var(--soft);
+  color: var(--tone);
+}
+.tag-summary {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tag-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tag-tools input {
+  max-width: 260px;
+  min-width: 120px;
+  flex: 1;
+}
+.tag-field {
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  gap: 8px;
+}
+.tag-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+}
+.tag-controls label {
+  font-size: 12px;
+  text-transform: none;
+  color: var(--muted);
+  gap: 4px;
+  min-width: 0;
+}
+.tag-controls :is(label:first-child, small) {
+  grid-column: 1/-1;
+}
+.tag-controls select {
+  font-size: 13px;
+  min-width: 0;
+  padding: 8px;
+}
+.tag-field .field-actions {
+  flex-direction: column;
+}
+.tag-field .field-actions button {
+  padding: 6px;
+}
+.tag-editor .actions {
+  position: sticky;
+  bottom: -24px;
+  background: var(--surface);
+  padding: 12px 0;
+}
+@media (max-width: 480px) {
+  .tag-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

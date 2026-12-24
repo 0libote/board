@@ -5,6 +5,7 @@ import type { Editor, InputField, Save, Update, View } from "./ui";
 import type { LucideIcon } from "lucide-react";
 import React, { useState } from "react";
 import { Notes, History, Dependencies } from "./details";
+import { TagPicker } from "./tag-picker";
 import {
   keepValues,
   removeItem,
@@ -27,7 +28,6 @@ import {
   CircleDot,
   CircleFadingPlus,
   Trash2,
-  Check,
   OctagonAlert,
   Minus,
 } from "lucide-react";
@@ -279,17 +279,6 @@ export function ItemEditor({
   const custom = (position: CardField["position"]) => (
     <CardFields {...{ p, draft, edit, position }} />
   );
-  const selected = draft.tags;
-  const [tagQuery, setTagQuery] = useState("");
-  const available = [...new Set([...p.tags, ...selected])];
-  const query = tagQuery.trim().toLowerCase();
-  const match = available.find((tag) => tag.toLowerCase() === query);
-  function addTag() {
-    if (!query) return;
-    const tag = match ?? tagQuery.trim();
-    if (!selected.includes(tag)) edit({ ...draft, tags: [...selected, tag] });
-    setTagQuery("");
-  }
   const dueId = React.useId();
   const [deleting, setDeleting] = useState(false);
 
@@ -404,56 +393,7 @@ export function ItemEditor({
               </div>
               {custom("side")}
               {enabled(p, "Tags") && (
-                <>
-                  Tags
-                  <div className="choices" role="group" aria-label="Tags">
-                    <div className="tag-search">
-                      <input
-                        aria-label="Find or create tag"
-                        placeholder="Find or create…"
-                        maxLength={200}
-                        value={tagQuery}
-                        onChange={(e) => setTagQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                            e.preventDefault();
-                            addTag();
-                          }
-                        }}
-                      />
-                      {query && !match && (
-                        <button type="button" onClick={addTag}>
-                          + Create
-                        </button>
-                      )}
-                    </div>
-                    {available
-                      .filter((tag) => tag.toLowerCase().includes(query))
-                      .map((tag) => {
-                        const active = selected.includes(tag);
-                        return (
-                          <button
-                            type="button"
-                            key={tag}
-                            aria-pressed={active}
-                            className={active ? "active" : ""}
-                            onClick={() =>
-                              edit({
-                                ...draft,
-                                tags: active
-                                  ? selected.filter((t) => t !== tag)
-                                  : [...selected, tag],
-                              })
-                            }
-                          >
-                            <i style={{ background: tagColor(p, tag) }} />
-                            {tag}
-                            {active && <Check />}
-                          </button>
-                        );
-                      })}
-                  </div>
-                </>
+                <TagPicker p={p} draft={draft} edit={edit} />
               )}
               {custom("bottom")}
               <details className="local-fields">
