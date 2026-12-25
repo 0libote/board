@@ -208,6 +208,14 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
 
   await test.step("scope and revoke an MCP key", async () => {
     await button("Board settings").click();
+    const settings = page.locator(".settings-modal");
+    const desktop = page.viewportSize()!;
+    for (const size of [{ width: 375, height: 667 }, desktop]) {
+      await page.setViewportSize(size);
+      await expect(settings).toBeVisible();
+      expect(await settings.boundingBox()).toEqual({ x: 0, y: 0, ...size });
+      await expect(button("Save changes")).toBeInViewport();
+    }
     await button("MCP").click();
     await expect(page.getByLabel("Connection name")).toHaveValue(
       "My assistant",
@@ -599,11 +607,19 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       targetPosition: { x: 12, y: 28 },
     });
     await expect(below).toHaveText(["Contact", "Checkbox"]);
-    await button("Scheduled move").click();
+    await dialog.getByLabel("Add field with properties").selectOption("move");
+    await expect(dialog.locator('[data-zone="side"]')).toContainText("Move at");
     await dialog.getByLabel("Move to").selectOption({ index: 2 });
     const desktop = page.viewportSize()!;
     await page.setViewportSize({ width: 375, height: 667 });
     await expect(dialog).toBeVisible();
+    expect(await dialog.boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      ...page.viewportSize(),
+    });
+    await button("Edit Contact").click();
+    await expect(dialog.getByLabel("Field label")).toBeInViewport();
     expect(
       await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);

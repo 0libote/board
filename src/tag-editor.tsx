@@ -64,10 +64,11 @@ export function TagEditor({
       <div className="tag-options">
         <strong>Card layout</strong>
         <small>
-          Click a field type or drag it onto the card. Select a field to edit
-          it.
+          Drag a field onto the card or use Add field in any section. Select a
+          field to edit it.
         </small>
         <FieldBuilder
+          previewTag={{ name: trimmed, color: shade }}
           fields={fields}
           change={setFields}
           lanes={Object.fromEntries(p.lanes.map((l) => [l, l]))}

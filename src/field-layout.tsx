@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Clock,
   GripVertical,
+  Plus,
   Type,
 } from "lucide-react";
 import type { CardField } from "./generated";
@@ -78,6 +79,7 @@ export function FieldLayout({
   full,
   lanes,
   tags,
+  previewTag,
 }: {
   fields: CardField[];
   active?: string;
@@ -86,6 +88,7 @@ export function FieldLayout({
   change: (fields: CardField[]) => void;
   full: boolean;
   lanes: Record<string, string>;
+  previewTag?: { name: string; color: string };
   tags?: Record<string, string>;
 }) {
   const start = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
@@ -112,7 +115,9 @@ export function FieldLayout({
         )
           return;
         origin.dragged = true;
-        const scroller = e.currentTarget.closest(".pref-body,.modal");
+        const scroller = e.currentTarget.closest(
+          ".pref-body,.tag-options,.modal",
+        );
         if (scroller) {
           const rect = scroller.getBoundingClientRect();
           if (e.clientY < rect.top + 42) scroller.scrollTop -= 20;
@@ -157,7 +162,28 @@ export function FieldLayout({
         data-over={hit}
         data-end={hit && !drag?.target?.before}
       >
-        <small>{positions[position]}</small>
+        <div className="zone-heading">
+          <small>{positions[position]}</small>
+          {!full && (
+            <label className="zone-add">
+              <Plus /> Add field
+              <select
+                aria-label={"Add field " + positions[position].toLowerCase()}
+                value=""
+                onChange={(e) => add(e.target.value as Kind, { position })}
+              >
+                <option value="" disabled>
+                  Choose a field
+                </option>
+                {Object.entries(kinds).map(([key, title]) => (
+                  <option key={key} value={key}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
         {rows.map((field) => {
           const Icon = icons[field.kind];
           return (
@@ -217,7 +243,15 @@ export function FieldLayout({
               Status · Priority · Due date
             </div>
             {zone("side")}
-            <div className="layout-properties">Tags</div>
+            <div className="layout-properties">
+              Tags
+              {previewTag && (
+                <span className="layout-tag">
+                  <i style={{ background: previewTag.color }} />
+                  {previewTag.name || "New tag"}
+                </span>
+              )}
+            </div>
             {zone("bottom")}
           </div>
         </div>

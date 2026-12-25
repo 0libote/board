@@ -257,6 +257,15 @@ aside svg {
 .floating [data-panel="sort"] button {
   justify-content: space-between;
 }
+.shell .modal:is(.settings-modal, [data-panel="tags"]) {
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
 .modal[data-panel="item"] {
   width: min(1080px, 92vw);
   height: min(680px, 86dvh);

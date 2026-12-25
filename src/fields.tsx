@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Board, CardField, Task } from "./generated";
@@ -19,6 +19,7 @@ type Setup = {
   fields: CardField[];
   change: (fields: CardField[]) => void;
   tagFields?: CardField[];
+  previewTag?: { name: string; color: string };
   limit?: number;
   tags?: Choices;
   lanes: Choices;
@@ -155,11 +156,13 @@ export function FieldBuilder({
   tags,
   lanes,
   tagFields,
+  previewTag,
   limit = 100,
 }: Setup) {
   const [editing, set] = useState<CardField>();
   const [removing, remove] = useState<CardField>();
   const [expanded, expand] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
   const [selected, select] = useState<string>();
   const active = fields.find((f) => f.id === selected) ?? fields[0];
   const [drop, setDrop] = useState<DropTarget>();
@@ -185,13 +188,21 @@ export function FieldBuilder({
     <FieldLayout
       fields={fields}
       change={change}
+      previewTag={previewTag}
       active={tagFields ? active?.id : undefined}
       lanes={lanes}
       tags={tags}
       full={fields.length >= limit}
       choose={(f, moved) => {
-        if (tagFields) select(f.id);
-        else if (!moved) set(f);
+        if (!tagFields) {
+          if (!moved) set(f);
+          return;
+        }
+        select(f.id);
+        if (!moved && window.matchMedia("(max-width: 820px)").matches)
+          requestAnimationFrame(() =>
+            controls.current?.scrollIntoView({ block: "nearest" }),
+          );
       }}
       add={add}
     />
@@ -226,7 +237,7 @@ export function FieldBuilder({
         tagFields && active !== f ? null : (
           <div key={f.id} className={tagFields ? "tag-field" : "field-row"}>
             {tagFields ? (
-              <div className="tag-controls">
+              <div className="tag-controls" ref={controls}>
                 <strong>Field settings</strong>
                 <FieldControls
                   inline
@@ -306,10 +317,10 @@ export function FieldBuilder({
       )}
       {tagFields && !active && (
         <div className="layout-empty">
-          <strong>No fields yet</strong>
+          <strong>Add your first field</strong>
           <small>
-            You can save a plain tag or add fields. Each matching card keeps its
-            own answers.
+            Choose Add field where you want it on the card. Each card with this
+            tag keeps its own answers.
           </small>
         </div>
       )}
