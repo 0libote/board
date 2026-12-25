@@ -18,7 +18,7 @@ import { SettingsPanel } from "./settings";
 import { Dashboard, Palette, themeProps } from "./pages";
 import { Board, Display, useView } from "./board";
 import { doneLane, noun, plural, tagColor, enabled } from "./model";
-import { Pin, ChevronUp, Pencil } from "lucide-react";
+import { Pin, ChevronUp, Tags, Filter } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/index.css";
@@ -362,6 +362,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
               </button>
               {Object.entries({
                 "Work items": Columns3,
+                Tags,
                 Overview: LayoutGrid,
                 Archive,
               }).map(([name, Icon]) => (
@@ -401,7 +402,7 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                         navigate(group === "modules" ? "Modules" : "Tags")
                       }
                     >
-                      {group}
+                      {group === "tags" ? "Quick tags" : group}
                     </button>
                     <IconButton
                       label={"Toggle " + group}
@@ -432,9 +433,11 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                         <button
                           className={filter[group] === name ? "active" : ""}
                           onClick={() =>
-                            navigate("Work items", {
-                              [group]: filter[group] === name ? "" : name,
-                            })
+                            group === "tags"
+                              ? addGroup("tags", name)
+                              : navigate("Work items", {
+                                  [group]: filter[group] === name ? "" : name,
+                                })
                           }
                         >
                           {group === "modules" ? (
@@ -450,9 +453,13 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
                         </button>
                         {group === "tags" && (
                           <IconButton
-                            label={"Customize " + name}
-                            icon={Pencil}
-                            onClick={() => addGroup("tags", name)}
+                            label={"Filter by " + name}
+                            icon={Filter}
+                            onClick={() =>
+                              navigate("Work items", {
+                                tags: filter.tags === name ? "" : name,
+                              })
+                            }
                           />
                         )}
                       </div>
@@ -556,11 +563,11 @@ function App({ initial, username }: { initial: Workspace; username: string }) {
           )}
           <button
             className="primary"
-            aria-label={"New " + noun(p)}
-            onClick={() => add()}
+            aria-label={page === "Tags" ? "New tag" : "New " + noun(p)}
+            onClick={() => (page === "Tags" ? addGroup("tags") : add())}
           >
             <Plus />
-            <span>New {noun(p)}</span>
+            <span>New {page === "Tags" ? "tag" : noun(p)}</span>
           </button>
         </header>
         {!boardPage ? (

@@ -1,5 +1,5 @@
 .shell .modal[data-panel="tags"] {
-  width: min(490px, 96vw);
+  width: min(980px, 96vw);
 }
 .tag-identity,
 .sidebar-tag,
@@ -37,8 +37,7 @@
   padding: 18px 0;
   font-size: 14px;
 }
-.tag-editor small,
-.tag-summary {
+.tag-editor small {
   font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
@@ -52,35 +51,33 @@
   background: var(--soft);
   color: var(--tone);
 }
-.tag-summary {
-  text-align: left;
-  overflow-wrap: anywhere;
+.tag-options .field-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 20px;
+  align-items: start;
 }
-.tag-tools {
-  display: flex;
+.tag-options .field-builder > small {
+  grid-column: 1/-1;
+  grid-row: 2;
+}
+.tag-options {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tag-field,
+.layout-empty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.tag-tools input {
-  max-width: 260px;
-  min-width: 120px;
-  flex: 1;
-}
-.tag-field {
-  display: flex;
-  align-items: flex-start;
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 12px;
-  gap: 8px;
+  padding: 15px;
+  background: var(--field);
 }
 .tag-controls {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex: 1;
-  gap: 10px;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .tag-controls label {
   font-size: 12px;
@@ -89,19 +86,14 @@
   gap: 4px;
   min-width: 0;
 }
-.tag-controls :is(label:first-child, small) {
-  grid-column: 1/-1;
-}
 .tag-controls select {
   font-size: 13px;
   min-width: 0;
   padding: 8px;
 }
-.tag-field .field-actions {
-  flex-direction: column;
-}
-.tag-field .field-actions button {
-  padding: 6px;
+.tag-field .field-actions button:last-child {
+  margin-left: auto;
+  color: var(--danger);
 }
 .tag-editor .actions {
   position: sticky;
@@ -109,8 +101,14 @@
   background: var(--surface);
   padding: 12px 0;
 }
-@media (max-width: 480px) {
-  .tag-controls {
+@media (max-width: 820px) {
+  .tag-options .field-builder {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .tag-editor .actions {
+    bottom: -12px;
+  }
+  .layout-empty {
+    display: none;
   }
 }

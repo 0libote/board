@@ -519,7 +519,9 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await page.getByLabel("Group by").selectOption("None");
     await button("Close").click();
     const sidebar = page.locator("aside");
-    await sidebar.getByRole("button", { name: "Review", exact: true }).click();
+    await sidebar
+      .getByRole("button", { name: "Filter by Review", exact: true })
+      .click();
     await expect(card).toHaveCount(1);
     await expect(page.locator(".scopes")).toContainText("Review");
     await button("Clear all").click();
@@ -530,12 +532,12 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await button("Board options").click();
     await page.getByLabel("Group by").selectOption("None");
     await button("Close").click();
-    await sidebar.locator(".groupTitle").filter({ hasText: /tags/i }).click();
+    await sidebar.getByRole("button", { name: "Tags", exact: true }).click();
     await button("Edit Review").click();
     await page.getByLabel("Name", { exact: true }).fill("Feedback");
     await button("Save").click();
     await sidebar
-      .getByRole("button", { name: "Feedback", exact: true })
+      .getByRole("button", { name: "Filter by Feedback", exact: true })
       .click();
     await expect(card).toContainText("Feedback");
     await button("Clear all").click();
@@ -582,9 +584,22 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await dialog.getByLabel("Name", { exact: true }).fill("QA");
     await expect(button("Create tag")).toBeDisabled();
     await dialog.getByLabel("Name", { exact: true }).fill("Handoff");
-    await button("Add field").click();
+    await button("Short text").dragTo(dialog.locator('[data-zone="top"]'));
     await dialog.getByLabel("Field label").fill("Contact");
-    await button("Schedule a move").click();
+    await button("Edit Contact").dragTo(dialog.locator('[data-zone="below"]'));
+    await expect(dialog.locator('[data-zone="below"]')).toContainText(
+      "Contact",
+    );
+    await button("Checkbox").dragTo(dialog.locator('[data-zone="below"]'), {
+      targetPosition: { x: 12, y: 8 },
+    });
+    const below = dialog.locator('[data-zone="below"] button');
+    await expect(below).toHaveText(["Checkbox", "Contact"]);
+    await button("Edit Checkbox").dragTo(button("Edit Contact"), {
+      targetPosition: { x: 12, y: 28 },
+    });
+    await expect(below).toHaveText(["Contact", "Checkbox"]);
+    await button("Scheduled move").click();
     await dialog.getByLabel("Move to").selectOption({ index: 2 });
     const desktop = page.viewportSize()!;
     await page.setViewportSize({ width: 375, height: 667 });
@@ -594,7 +609,10 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     ).toBe(true);
     await button("Create tag").click();
     await page.setViewportSize(desktop);
-    await button("Customize Handoff").click();
+    await sidebar.getByRole("button", { name: "Handoff", exact: true }).click();
+    await expect(dialog.locator('[data-zone="below"]')).toContainText(
+      "Contact",
+    );
     await expect(dialog.getByLabel("Field label").first()).toHaveValue(
       "Contact",
     );
@@ -605,10 +623,14 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
       .getByRole("group", { name: "Tags" })
       .getByRole("button", { name: "Handoff", exact: true });
     await tag.click();
+    await expect(page.locator(".item-content .custom-field")).toHaveText([
+      "ContactHandoff",
+      "CheckboxHandoff",
+    ]);
     await page.getByLabel("Contact", { exact: true }).fill("Alex");
     await expect(page.getByLabel("Move at", { exact: true })).toBeVisible();
     await button("Close").click();
-    await button("Customize Handoff").click();
+    await sidebar.getByRole("button", { name: "Handoff", exact: true }).click();
     await dialog.getByLabel("Field label").first().fill("Owner");
     await button("Save").click();
     await card.click();

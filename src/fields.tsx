@@ -1,26 +1,19 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Clock, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Board, CardField, Task } from "./generated";
 import type { Editor } from "./ui";
 import { Confirmation } from "./confirmation";
 import { newFieldId, withValue } from "./model";
 import "./fields.css";
 
-const kinds = {
-  text: "Short text",
-  paragraph: "Long text",
-  check: "Checkbox",
-  date: "Date",
-  move: "Scheduled move",
-};
-const positions = {
-  top: "Under title",
-  above: "Above notes",
-  below: "Below notes",
-  side: "With properties",
-  bottom: "Below tags",
-};
+import {
+  FieldLayout,
+  kinds,
+  positions,
+  placeField,
+  type DropTarget,
+} from "./field-layout";
 type Choices = Record<string, string>;
 type Setup = {
   fields: CardField[];
@@ -72,7 +65,10 @@ function FieldControls({
       <label>
         Field label
         <input
-          autoFocus={!inline || !draft.label}
+          autoFocus={!inline || !locked}
+          onFocus={(e) => {
+            if (inline && !locked) e.target.select();
+          }}
           required
           pattern=".*\S.*"
           maxLength={100}
@@ -163,107 +159,158 @@ export function FieldBuilder({
 }: Setup) {
   const [editing, set] = useState<CardField>();
   const [removing, remove] = useState<CardField>();
-  function add(kind: CardField["kind"]) {
-    const move = kind === "move";
+  const [expanded, expand] = useState(false);
+  const [selected, select] = useState<string>();
+  const active = fields.find((f) => f.id === selected) ?? fields[0];
+  const [drop, setDrop] = useState<DropTarget>();
+  function add(kind: CardField["kind"], target?: DropTarget) {
+    const position = target?.position ?? (kind === "move" ? "side" : "above");
     const field: CardField = {
       id: tagFields ? newFieldId() : "",
-      label: move ? "Move at" : "",
+      label: kind === "move" ? "Move at" : tagFields ? kinds[kind] : "",
       kind,
-      position: move ? "side" : "above",
+      position,
       tag: "",
       lane: "",
     };
-    if (tagFields) change([...fields, field]);
-    else set(field);
+    if (tagFields) {
+      change(placeField(fields, field, target ?? { position }));
+      select(field.id);
+    } else {
+      setDrop(target);
+      set(field);
+    }
+  }
+  const canvas = (
+    <FieldLayout
+      fields={fields}
+      change={change}
+      active={tagFields ? active?.id : undefined}
+      lanes={lanes}
+      tags={tags}
+      full={fields.length >= limit}
+      choose={(f, moved) => {
+        if (tagFields) select(f.id);
+        else if (!moved) set(f);
+      }}
+      add={add}
+    />
+  );
+  function neighbor(i: number, step: number) {
+    for (let j = i + step; j >= 0 && j < fields.length; j += step) {
+      if (fields[j].position === fields[i].position) return j;
+    }
+    return -1;
   }
   function move(i: number, step: number) {
+    const j = neighbor(i, step);
+    if (j < 0) return;
     const next = fields.slice();
-    next.splice(i + step, 0, ...next.splice(i, 1));
+    [next[i], next[j]] = [next[j], next[i]];
     change(next);
   }
   return (
     <div className="field-builder">
-      {fields.map((f, i) => (
-        <div key={f.id} className={tagFields ? "tag-field" : "field-row"}>
-          {tagFields ? (
-            <div className="tag-controls">
-              <FieldControls
-                inline
-                draft={f}
-                set={(next) =>
-                  change(fields.map((field) => (field === f ? next : field)))
+      {tagFields ? (
+        canvas
+      ) : (
+        <details
+          className="layout-disclosure"
+          onToggle={(e) => expand(e.currentTarget.open)}
+        >
+          <summary>Drag fields on a card layout</summary>
+          {expanded && canvas}
+        </details>
+      )}
+      {fields.map((f, i) =>
+        tagFields && active !== f ? null : (
+          <div key={f.id} className={tagFields ? "tag-field" : "field-row"}>
+            {tagFields ? (
+              <div className="tag-controls">
+                <strong>Field settings</strong>
+                <FieldControls
+                  inline
+                  draft={f}
+                  set={(next) =>
+                    change(fields.map((field) => (field === f ? next : field)))
+                  }
+                  lanes={lanes}
+                  locked={tagFields.some((saved) => saved.id === f.id)}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => set(f)}
+                aria-label={"Edit " + f.label}
+              >
+                <Pencil />
+                <span>
+                  {f.label}
+                  <small>
+                    {[
+                      f.tag ? tags?.[f.tag] : tags ? "All cards" : "",
+                      kinds[f.kind],
+                      lanes[f.lane],
+                      positions[f.position],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </span>
+              </button>
+            )}
+            <div className="field-actions">
+              <button
+                type="button"
+                disabled={neighbor(i, -1) < 0}
+                aria-label={"Move " + f.label + " up"}
+                onClick={() => move(i, -1)}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                type="button"
+                disabled={neighbor(i, 1) < 0}
+                aria-label={"Move " + f.label + " down"}
+                onClick={() => move(i, 1)}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                type="button"
+                aria-label={"Remove field " + f.label}
+                onClick={() =>
+                  tagFields && !tagFields.some((saved) => saved.id === f.id)
+                    ? change(fields.filter((field) => field !== f))
+                    : remove(f)
                 }
-                lanes={lanes}
-                locked={tagFields.some((saved) => saved.id === f.id)}
-              />
+              >
+                <Trash2 />
+              </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => set(f)}
-              aria-label={"Edit " + f.label}
-            >
-              <Pencil />
-              <span>
-                {f.label}
-                <small>
-                  {[
-                    f.tag ? tags?.[f.tag] : tags ? "All cards" : "",
-                    kinds[f.kind],
-                    lanes[f.lane],
-                    positions[f.position],
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </small>
-              </span>
-            </button>
-          )}
-          <div className="field-actions">
-            <button
-              type="button"
-              disabled={!i}
-              aria-label={"Move " + f.label + " up"}
-              onClick={() => move(i, -1)}
-            >
-              <ArrowUp />
-            </button>
-            <button
-              type="button"
-              disabled={i === fields.length - 1}
-              aria-label={"Move " + f.label + " down"}
-              onClick={() => move(i, 1)}
-            >
-              <ArrowDown />
-            </button>
-            <button
-              type="button"
-              aria-label={"Remove field " + f.label}
-              onClick={() =>
-                tagFields && !tagFields.some((saved) => saved.id === f.id)
-                  ? change(fields.filter((field) => field !== f))
-                  : remove(f)
-              }
-            >
-              <Trash2 />
-            </button>
           </div>
-        </div>
-      ))}
+        ),
+      )}
       {fields.length >= limit ? (
         <small>Field limit reached.</small>
       ) : (
-        <div className="field-add">
-          <button type="button" onClick={() => add("text")}>
-            <Plus />
-            Add field
-          </button>
-          {tagFields && (
-            <button type="button" onClick={() => add("move")}>
-              <Clock />
-              Schedule a move
+        !tagFields && (
+          <div className="field-add">
+            <button type="button" onClick={() => add("text")}>
+              <Plus />
+              Add field
             </button>
-          )}
+          </div>
+        )
+      )}
+      {tagFields && !active && (
+        <div className="layout-empty">
+          <strong>No fields yet</strong>
+          <small>
+            You can save a plain tag or add fields. Each matching card keeps its
+            own answers.
+          </small>
         </div>
       )}
       {editing && (
@@ -276,7 +323,13 @@ export function FieldBuilder({
             change(
               editing.id
                 ? fields.map((row) => (row.id === f.id ? f : row))
-                : [...fields, f],
+                : placeField(
+                    fields,
+                    f,
+                    drop?.position === f.position
+                      ? drop
+                      : { position: f.position },
+                  ),
             );
             set(undefined);
           }}

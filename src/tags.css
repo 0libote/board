@@ -1,0 +1,196 @@
+.shell .tags-dashboard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.shell .tags-dashboard .tags-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.shell .tags-dashboard .tags-heading h1 {
+  margin: 0;
+}
+.shell .tags-dashboard .tags-heading p {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shell .tags-dashboard .tags-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.shell .tags-dashboard .tags-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(380px, 100%);
+  gap: 0;
+  color: var(--muted);
+  text-transform: none;
+}
+.shell .tags-dashboard .tags-search > svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+.shell .tags-dashboard .tags-search input {
+  width: 100%;
+  padding: 9px 12px 9px 34px;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  background: var(--field);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 450;
+}
+.shell .tags-dashboard .tags-search input:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent);
+}
+.shell .tags-dashboard .tags-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.shell .tags-dashboard .tags-empty button {
+  display: inline-flex;
+  padding: 4px 8px;
+  color: var(--tone);
+  background: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.shell .tags-dashboard .tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(780px, 100%);
+}
+.shell .tags-dashboard .tag-list-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px #1625470a;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.shell .tags-dashboard .tag-list-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow: 0 3px 10px #16254712;
+}
+.shell .tags-dashboard .tag-edit-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: var(--text);
+  text-align: left;
+}
+.shell .tags-dashboard .tag-edit-row:hover {
+  background: var(--hover);
+}
+.shell .tags-dashboard .tag-color {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #00000024;
+  flex: none;
+}
+.shell .tags-dashboard .tag-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.shell .tags-dashboard .tag-copy strong {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.shell .tags-dashboard .tag-copy small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 430;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.shell .tags-dashboard .tag-edit-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+  opacity: 0.75;
+}
+.shell .tags-dashboard .tag-edit-row:hover .tag-edit-icon,
+.shell .tags-dashboard .tag-edit-row:focus-visible .tag-edit-icon {
+  color: var(--tone);
+  opacity: 1;
+}
+.shell .tags-dashboard .tag-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 1px;
+}
+.shell .tags-dashboard .tag-view-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--tone);
+  background: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.shell .tags-dashboard .tag-view-button svg {
+  width: 14px;
+  height: 14px;
+}
+.shell .tags-dashboard .tag-view-button:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+.shell .tags-dashboard .tag-row-actions .icon {
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.shell .tags-dashboard .tag-row-actions .icon:hover {
+  color: var(--danger);
+  background: var(--hover);
+}
+@media (max-width: 560px) {
+  .shell .tags-dashboard .tag-list-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell .tags-dashboard .tag-row-actions {
+    justify-content: flex-end;
+    padding: 0 2px 2px;
+  }
+}

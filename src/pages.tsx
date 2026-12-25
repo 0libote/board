@@ -1,8 +1,18 @@
 import { Confirmation } from "./confirmation";
+import "./tags.css";
 import type { Task, Board, Theme } from "./generated";
 import type { Editor, Save, Navigate, Group } from "./ui";
 import React, { useState } from "react";
-import { Plus, Pencil, Trash2, ChevronRight, Box, Check } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  ChevronRight,
+  Box,
+  Check,
+  Search,
+  Eye,
+} from "lucide-react";
 import {
   complete,
   activeItems,
@@ -276,7 +286,166 @@ export function Dashboard({
   save: Save;
   addGroup: (group: Group, original?: string) => void;
 }) {
+  if (page === "Tags")
+    return (
+      <TagsDashboard
+        p={p}
+        navigate={navigate}
+        save={save}
+        addGroup={addGroup}
+      />
+    );
+  return (
+    <GroupDashboard
+      p={p}
+      page={page}
+      navigate={navigate}
+      open={open}
+      save={save}
+      addGroup={addGroup}
+    />
+  );
+}
+function TagsDashboard({
+  p,
+  navigate,
+  save,
+  addGroup,
+}: {
+  p: Board;
+  navigate: Navigate;
+  save: Save;
+  addGroup: (group: Group, original?: string) => void;
+}) {
   const [search, setSearch] = useState("");
+  const [removing, setRemoving] = useState<string>();
+  const counts = new Map<string, number>();
+  for (const item of p.items)
+    if (!item.archived)
+      for (const tag of item.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  const query = search.trim().toLowerCase();
+  const names = p.tags.filter((name) => name.toLowerCase().includes(query));
+  return (
+    <div className="dashboard tags-dashboard">
+      <div className="tags-heading">
+        <h1>Tags</h1>
+        <p>Select a tag to design its card layout or schedule a move.</p>
+      </div>
+      {removing && (
+        <Confirmation
+          title="Delete tag?"
+          description={
+            "“" +
+            removing +
+            "” will be removed from all items. The items will be kept." +
+            (p.fields?.some((f) => f.tag === removing)
+              ? " This also deletes its custom fields, values and scheduled moves."
+              : "")
+          }
+          action="Delete tag"
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => {
+            setRemoving(undefined);
+            save(changeGroup(p, "tags", removing, ""));
+          }}
+        />
+      )}
+      <div className="tags-toolbar">
+        <label className="tags-search">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search tags"
+            placeholder="Search tags"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </div>
+      {!names.length ? (
+        <p className="tags-empty">
+          {!p.tags.length && !query
+            ? "No tags yet. Add one from the header."
+            : "No tags found."}
+          {search.trim() && (
+            <>
+              {" "}
+              <button type="button" onClick={() => setSearch("")}>
+                Clear search
+              </button>
+            </>
+          )}
+        </p>
+      ) : (
+        <div className="tag-list">
+          {names.map((name) => {
+            const fields = p.fields?.filter((f) => f.tag === name) ?? [];
+            const color = tagColor(p, name);
+            const summary = fields.length
+              ? fields
+                  .map((f) =>
+                    f.kind === "move" ? f.label + " → " + f.lane : f.label,
+                  )
+                  .join(" · ")
+              : "No fields or scheduled moves";
+            return (
+              <div className="tag-list-row" key={name}>
+                <button
+                  type="button"
+                  className="tag-edit-row"
+                  aria-label={"Edit " + name}
+                  onClick={() => addGroup("tags", name)}
+                >
+                  <span
+                    className="tag-color"
+                    style={{ background: color }}
+                    aria-hidden="true"
+                  />
+                  <span className="tag-copy">
+                    <strong>{name}</strong>
+                    <small>{summary}</small>
+                  </span>
+                  <Pencil className="tag-edit-icon" aria-hidden="true" />
+                </button>
+                <div className="tag-row-actions">
+                  <button
+                    type="button"
+                    className="tag-view-button"
+                    title={"View cards tagged " + name}
+                    onClick={() => navigate("Work items", { tags: name })}
+                  >
+                    <Eye aria-hidden="true" />
+                    <span>View cards ({counts.get(name) ?? 0})</span>
+                  </button>
+                  <IconButton
+                    label={"Delete " + name}
+                    icon={Trash2}
+                    onClick={() => setRemoving(name)}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+function GroupDashboard({
+  p,
+  page,
+  navigate,
+  open,
+  save,
+  addGroup,
+}: {
+  p: Board;
+  page: string;
+  navigate: Navigate;
+  open: (item: Task) => void;
+  save: Save;
+  addGroup: (group: Group, original?: string) => void;
+}) {
   const [removing, setRemoving] = useState<string>();
   const [editing, setEditing] = useState<{
     name: string;
@@ -340,79 +509,45 @@ export function Dashboard({
         </button>
       </div>
     );
-  const group = page === "Tags" ? "tags" : "modules";
-  const tags = group === "tags";
-  const names = p[group].filter(
-    (name) => !tags || name.toLowerCase().includes(search.trim().toLowerCase()),
-  );
+  const names = p.modules;
   return (
     <div className="dashboard">
       <h1>{page}</h1>
       {removing && (
         <Confirmation
-          title={tags ? "Delete tag?" : "Delete module?"}
+          title="Delete module?"
           description={
             "“" +
             removing +
-            "” will be removed from all items. The items will be kept." +
-            (tags && p.fields?.some((f) => f.tag === removing)
-              ? " This also deletes its custom fields, values and scheduled moves."
-              : "")
+            "” will be removed from all items. The items will be kept."
           }
-          action={tags ? "Delete tag" : "Delete module"}
+          action="Delete module"
           onCancel={() => setRemoving(undefined)}
           onConfirm={() => {
             setRemoving(undefined);
-            save(changeGroup(p, group, removing, ""));
+            save(changeGroup(p, "modules", removing, ""));
           }}
         />
       )}
-      {tags && (
-        <p>
-          Choose a tag to see its cards. Edit it to change its color, fields or
-          scheduled moves.
-        </p>
-      )}
       <div className="tag-tools">
-        {tags && (search || p.tags.length > 5) && (
-          <input
-            type="search"
-            aria-label="Search tags"
-            placeholder="Search tags"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        )}
         <button
           className="primary"
           onClick={() => {
-            addGroup(group);
+            addGroup("modules");
           }}
         >
           <Plus />
-          Add {group.slice(0, -1)}
+          Add module
         </button>
       </div>
-      {tags && !names.length && search.trim() && (
-        <p>
-          No tags found.{" "}
-          <button onClick={() => setSearch("")}>Clear search</button>
-        </p>
-      )}
       <div className="panels">
         {names.map((name) => {
-          const fields = tags
-            ? p.fields?.filter((f) => f.tag === name)
-            : undefined;
-          const color = tagColor(p, name);
-          const scoped = items.filter((i) =>
-            tags ? i.tags.includes(name) : i.module === name,
-          );
+          const scoped = items.filter((i) => i.module === name);
           const clash = (value: string) =>
             value !== name && p.modules.includes(value);
           return (
             <section key={name}>
-              {!tags && editing?.old === name ? (
+              {editing?.old === name ? (
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
@@ -445,19 +580,15 @@ export function Dashboard({
                 <>
                   <div className="group-actions">
                     <button
-                      onClick={() => navigate("Work items", { [group]: name })}
+                      onClick={() => navigate("Work items", { modules: name })}
                     >
-                      {tags ? <i style={{ background: color }} /> : <Box />}
+                      <Box />
                       {name}
                     </button>
                     <IconButton
                       label={"Edit " + name}
                       icon={Pencil}
-                      onClick={() =>
-                        tags
-                          ? addGroup("tags", name)
-                          : setEditing({ old: name, name })
-                      }
+                      onClick={() => setEditing({ old: name, name })}
                     />
                     <IconButton
                       label={"Delete " + name}
@@ -466,22 +597,6 @@ export function Dashboard({
                     />
                   </div>
                   <Progress p={p} items={scoped} />
-                  {tags && (
-                    <button
-                      className="tag-summary"
-                      onClick={() => addGroup("tags", name)}
-                    >
-                      {fields?.length
-                        ? fields
-                            .map((f) =>
-                              f.kind === "move"
-                                ? f.label + " → " + f.lane
-                                : f.label,
-                            )
-                            .join(" · ")
-                        : "＋ Add fields or a scheduled move"}
-                    </button>
-                  )}
                 </>
               )}
             </section>

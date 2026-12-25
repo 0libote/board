@@ -31,12 +31,15 @@ export function TagEditor({
   const remaining =
     100 -
     (p.fields?.filter((f) => !original || f.tag !== original).length ?? 0);
+  const incomplete = fields.find(
+    (f) => !f.label.trim() || (f.kind === "move" && !f.lane),
+  );
   return (
     <form
       className="tag-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed && !conflict)
+        if (trimmed && !conflict && !incomplete)
           save(saveTag(p, original, trimmed, shade, fields), trimmed);
       }}
     >
@@ -59,11 +62,10 @@ export function TagEditor({
       </div>
       {conflict && <small role="alert">That tag already exists.</small>}
       <div className="tag-options">
-        <strong>When this tag is on a card</strong>
+        <strong>Card layout</strong>
         <small>
-          {fields.length
-            ? "Each card has its own answers. Removing the tag hides them and pauses scheduled moves."
-            : "Use the tag on its own, or add fields that appear when you select it."}
+          Click a field type or drag it onto the card. Select a field to edit
+          it.
         </small>
         <FieldBuilder
           fields={fields}
@@ -73,6 +75,13 @@ export function TagEditor({
           tagFields={p.fields ?? []}
         />
       </div>
+      {incomplete && (
+        <small role="status">
+          {!incomplete.label.trim()
+            ? "Give the field a label."
+            : "Choose a destination for “" + incomplete.label + "”."}
+        </small>
+      )}
       <div className="actions">
         <small>
           {count > 0 && `Applies to ${count} ${count === 1 ? "card" : "cards"}`}
@@ -81,7 +90,10 @@ export function TagEditor({
         <button type="button" onClick={close}>
           Cancel
         </button>
-        <button className="primary" disabled={conflict || !trimmed}>
+        <button
+          className="primary"
+          disabled={conflict || !trimmed || !!incomplete}
+        >
           {original ? "Save" : "Create tag"}
         </button>
       </div>
