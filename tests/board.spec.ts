@@ -401,6 +401,28 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(page.getByText("Custom fields", { exact: true })).toHaveCount(
       1,
     );
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 667 });
+    const section = page.getByLabel("Settings section");
+    await section.selectOption("Manage tags");
+    await button("Edit tag Task").click();
+    await expect(page.getByLabel("Tag name", { exact: true })).toHaveValue(
+      "Task",
+    );
+    await button("All tags").click();
+    await section.selectOption("Card fields");
+    await expect(toggle("Priority")).not.toBeChecked();
+    const body = page.locator(".pref-body");
+    expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await button("Start date").click();
+    const field = page.getByRole("dialog", { name: "Customize field" });
+    await expect(field.getByLabel("Field label")).toHaveValue("Start date");
+    await expect(field.getByLabel("Field type")).toHaveValue("date");
+    await field.getByRole("button", { name: "Cancel" }).click();
+    await expect(button("Edit Start date")).toHaveCount(0);
+    await page.setViewportSize(desktop);
     await button("Next preview").click();
     await expect(preview).toContainText("Changed elsewhere");
     await button("Appearance").click();
@@ -494,10 +516,14 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
 
   await test.step("combine, rename, recolor and clear tags", async () => {
     await button("Board settings").click();
-    await button("Card fields").click();
-    const input = page.getByLabel("New tag");
+    await button("Manage tags").click();
+    await page
+      .locator(".tag-manager")
+      .getByRole("button", { name: "Add tag" })
+      .click();
+    const input = page.getByLabel("Tag name", { exact: true });
     await input.fill("Review");
-    await input.press("Enter");
+    await button("Purple").click();
     await button("Save changes").click();
     await card.click();
     const tag = (name: string) =>
@@ -550,13 +576,15 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await expect(card).toContainText("Feedback");
     await button("Clear all").click();
     await button("Board settings").click();
-    await button("Card fields").click();
+    await button("Manage tags").click();
+    await page.getByLabel("Search tags").fill("feed");
+    await button("Edit tag Feedback").click();
+    await expect(page.locator(".tag-usage")).toContainText([
+      "Changed elsewhere",
+      "Custom fields",
+    ]);
     await page.getByLabel("Color for Feedback").fill("#ab1245");
-    await page
-      .locator(".tag-row")
-      .filter({ has: button("Remove Feedback") })
-      .getByRole("textbox", { name: /Tag name/ })
-      .fill("QA");
+    await page.getByLabel("Tag name", { exact: true }).fill("QA");
     await button("Save changes").click();
     await expect(card).toContainText("QA");
     await expect(card.locator(".card-tag").filter({ hasText: "QA" })).toHaveCSS(
@@ -571,7 +599,8 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
     await page.reload();
     await expect(card).toContainText("Launch");
     await button("Board settings").click();
-    await button("Card fields").click();
+    await button("Manage tags").click();
+    await button("Edit tag Launch").click();
     await button("Remove Launch").click();
     await button("Remove tag").click();
     await button("Save changes").click();
@@ -674,7 +703,11 @@ test("owner edits persist, stale writes roll back, and logout revokes access", a
         await dialog.getByLabel("Move to").selectOption({ index: 2 });
       await dialog.getByRole("button", { name: "Add field" }).click();
     };
-    await add("Test plan", "paragraph", "below", "QA");
+    await button("Manage tags").click();
+    await button("Edit tag QA").click();
+    await add("Test plan", "paragraph", "below");
+    await expect(button("Test plan")).toBeVisible();
+    await button("Card fields").click();
     await add("Review at", "move", "side", "QA");
     await button("Save changes").click();
     await card.click();

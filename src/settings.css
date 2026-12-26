@@ -25,6 +25,9 @@
   border-right: 1px solid var(--line);
   overflow: auto;
 }
+.pref-layout nav select {
+  display: none;
+}
 .pref-layout nav button {
   padding: 12px 13px;
   gap: 10px;
@@ -167,11 +170,11 @@
     border-bottom: 1px solid var(--line);
   }
   .pref-layout nav button {
-    padding: 10px;
-    flex: none;
-    width: auto;
-    margin: 0;
-    gap: 5px;
+    display: none;
+  }
+  .pref-layout nav select {
+    display: flex;
+    width: 100%;
   }
   .pref-body {
     padding: 16px;
@@ -265,26 +268,89 @@
     position: static;
   }
 }
-.tag-row {
+.fields-intro h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.field-visibility {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  padding: 14px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.field-visibility > section {
+  min-width: 0;
+}
+.field-visibility h3 {
+  margin-bottom: 6px;
+}
+.field-visibility .preview-panel {
+  position: static;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.field-visibility .choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 12px;
+  gap: 2px 8px;
+}
+.field-visibility .tick {
+  padding: 10px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.field-visibility .tick:hover {
+  background: var(--hover);
+}
+.custom-heading,
+.field-examples {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 0;
+}
+.custom-heading {
+  justify-content: space-between;
+}
+.field-examples {
   flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--column);
+  border-radius: 12px;
+  font-size: 13px;
 }
-.tag-row + .tag-row {
-  border-top: 1px solid var(--line);
+.field-examples strong {
+  margin-right: 8px;
 }
-.tag-row > input:not([type="color"]) {
-  flex: 1;
-  min-width: 0;
+.field-examples button {
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
-.tag-row > input[type="color"] {
-  width: 32px;
-  height: 32px;
-  padding: 2px;
-  cursor: pointer;
+.field-examples button:hover {
+  border-color: var(--tone);
 }
-.tag-row > button {
-  font-size: 12px;
+.field-examples svg {
+  color: var(--tone);
+}
+@media (max-width: 925px) {
+  .field-visibility {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .field-examples strong {
+    width: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .field-visibility {
+    padding-block: 2px 14px;
+    gap: 10px;
+  }
+  .field-visibility .tick {
+    padding-block: 8px;
+  }
 }

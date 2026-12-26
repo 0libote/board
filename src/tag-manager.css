@@ -1,0 +1,204 @@
+.tag-manager {
+  container-type: inline-size;
+}
+.tag-manager > .custom-heading button {
+  flex: none;
+}
+.tag-workspace {
+  display: grid;
+  grid-template-columns: minmax(245px, 36%) minmax(0, 1fr);
+  margin-top: 24px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.tag-directory {
+  min-width: 0;
+  padding: 20px 20px 20px 0;
+  border-right: 1px solid var(--line);
+}
+.tag-directory label {
+  position: relative;
+}
+.tag-directory label svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.shell .preferences .tag-directory input {
+  width: 100%;
+  padding-left: 36px;
+}
+.tag-results {
+  margin-top: 12px;
+  max-height: 52dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tag-results > button {
+  width: 100%;
+  padding: 12px 10px;
+  gap: 10px;
+  margin-bottom: 3px;
+}
+.tag-results > button[aria-pressed="true"] {
+  background: var(--soft);
+}
+.tag-results button small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.tag-results button svg,
+.tag-usage svg {
+  flex: none;
+  color: var(--muted);
+  width: 14px;
+}
+.tag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 9px;
+  background: color-mix(in srgb, var(--tag-color) 14%, transparent);
+  border-radius: 7px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.tag-badge.card-tag::before {
+  flex-basis: 8px;
+  height: 8px;
+}
+.tag-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 22px 0 22px clamp(18px, 4cqw, 38px);
+}
+.tag-sample {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.tag-sample small {
+  flex: none;
+}
+.tag-colors {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tag-colors strong {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 550;
+}
+.tag-colors button {
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  padding: 0;
+  justify-content: center;
+  color: white;
+}
+.tag-colors button[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.tag-colors label {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+.shell .preferences .tag-colors input {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+}
+.tag-usage {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.pref-body .tag-usage h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.tag-usage button {
+  font-size: 12px;
+  gap: 2px;
+  color: var(--tone);
+  padding: 4px;
+  flex: none;
+}
+.tag-usage li button {
+  flex: 1;
+  text-align: left;
+  padding: 0;
+}
+.pref-body .tag-usage h3 + small {
+  margin-top: 0;
+}
+.tag-usage ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 145px;
+  overflow: auto;
+}
+.tag-usage li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+.tag-usage li small {
+  max-width: 45%;
+  flex: none;
+}
+.tag-detail .remove-tag {
+  color: light-dark(#b2173c, #ffa1b3);
+  align-self: flex-start;
+  margin-left: -10px;
+}
+.tags-back {
+  display: none;
+}
+@container (max-width:650px) {
+  .tag-workspace {
+    display: block;
+    margin-top: 16px;
+  }
+  .tag-directory,
+  .tag-detail {
+    border: 0;
+    padding: 14px 0;
+  }
+  .tag-directory .tag-results {
+    max-height: none;
+  }
+  .tags-back {
+    display: flex;
+    align-self: flex-start;
+    padding: 4px 0;
+  }
+  .tag-manager[data-editing="true"] .tag-directory,
+  .tag-manager[data-editing="false"] .tag-detail {
+    display: none;
+  }
+  .tag-detail {
+    gap: 16px;
+  }
+  .tag-colors {
+    gap: 9px;
+  }
+}

@@ -1,5 +1,5 @@
 import { FieldBuilder } from "./fields";
-import { Confirmation } from "./confirmation";
+import { TagManager } from "./tag-manager";
 import { Integrations } from "./mcp";
 import { Plug } from "lucide-react";
 import type { Board, Options } from "./generated";
@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Columns3,
   Shapes,
+  Tags,
   SlidersHorizontal,
   Palette,
   Eye,
@@ -50,6 +51,7 @@ const tabs = {
   General: SlidersHorizontal,
   Columns: Columns3,
   "Card fields": Shapes,
+  "Manage tags": Tags,
   Appearance: Palette,
   "My view": Eye,
   MCP: Plug,
@@ -214,8 +216,7 @@ export function SettingsPanel({
   const [roles, setRoles] = useState(() => rolesFor(p));
   const [local, localEdit] = useState(view);
   const [preview, selectPreview] = useState(0);
-  const [removing, setRemoving] = useState<number | null>(null);
-  const [newTag, setNewTag] = useState("");
+  const [selectedTag, selectTag] = useState<string>();
   const [error, warn] = useState("");
   const options = boardOptions(draft);
   const patch = (values: Partial<Options>) =>
@@ -250,21 +251,6 @@ export function SettingsPanel({
   const tagColors = Object.fromEntries(
     rows.map((row) => [row.name.trim(), row.color]),
   );
-  function changeTag(index: number, patch: Partial<(typeof rows)[number]>) {
-    setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  }
-  function addTag() {
-    const name = newTag.trim();
-    if (!name) return;
-    if (tags.some((t) => t.toLowerCase() === name.toLowerCase()))
-      return fail("Card fields", "That tag already exists.");
-    setRows([
-      ...rows,
-      { original: "", key: newFieldId(), name, color: tagColor(p, name) },
-    ]);
-    setNewTag("");
-    warn("");
-  }
   function preset([title, , singular, plural, lanes, kinds]: Preset) {
     const next = {
       ...draft,
@@ -305,7 +291,7 @@ export function SettingsPanel({
       ...keep,
     ]);
     edit(next);
-    setNewTag("");
+    selectTag(undefined);
     setMapping(targets);
     setColumns(initialColumns(next));
     setRoles(rolesFor(next));
@@ -334,11 +320,6 @@ export function SettingsPanel({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (newTag.trim())
-      return fail(
-        "Card fields",
-        "Add the new tag or clear its name before saving.",
-      );
     const name = draft.name.trim();
     if (!name || !options.singular.trim() || !options.plural.trim())
       return fail("General", "Give your board and cards a name.");
@@ -361,21 +342,25 @@ export function SettingsPanel({
         "Columns",
         "Choose separate columns for completed and in progress.",
       );
-    if (
-      tags.some((t) => !t || t.length > 200) ||
-      new Set(tags).size !== tags.length ||
-      rows.some(
-        (row, i) =>
-          row.original !== tags[i] &&
-          tags.some(
-            (tag, j) => i !== j && tag.toLowerCase() === tags[i].toLowerCase(),
-          ),
-      )
-    )
+    const invalid = rows.findIndex(
+      (row, i) =>
+        !tags[i] ||
+        tags[i].length > 200 ||
+        tags.some(
+          (tag, j) =>
+            i !== j &&
+            (tag === tags[i] ||
+              (row.original !== tags[i] &&
+                tag.toLowerCase() === tags[i].toLowerCase())),
+        ),
+    );
+    if (invalid >= 0) {
+      selectTag(rows[invalid].key);
       return fail(
-        "Card fields",
+        "Manage tags",
         "Give each tag a unique name of up to 200 characters.",
       );
+    }
     const fields = layout.map((f) => ({
       ...f,
       tag: rows.find((row) => row.key === f.tag)?.name.trim() ?? "",
@@ -420,19 +405,38 @@ export function SettingsPanel({
         },
       });
   }
+  function switchTab(key: string) {
+    go(key);
+    warn("");
+  }
+  const cardPreview = (
+    <CardPreview
+      draft={{ ...draft, options, tags, tagColors }}
+      view={local}
+      index={preview}
+      select={selectPreview}
+      renamed={renamed}
+    />
+  );
   return (
     <form className="preferences" onSubmit={submit} noValidate>
       <div className="pref-layout">
         <nav>
+          <select
+            aria-label="Settings section"
+            value={tab}
+            onChange={(e) => switchTab(e.target.value)}
+          >
+            {Object.keys(tabs).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
           {Object.entries(tabs).map(([key, Icon]) => (
             <button
               type="button"
               key={key}
               className={tab === key ? "active" : ""}
-              onClick={() => {
-                go(key);
-                warn("");
-              }}
+              onClick={() => switchTab(key)}
             >
               <Icon />
               {key}
@@ -440,15 +444,7 @@ export function SettingsPanel({
           ))}
         </nav>
         <div className="pref-body" key={tab}>
-          {["My view", "Appearance", "Card fields"].includes(tab) && (
-            <CardPreview
-              draft={{ ...draft, options, tags, tagColors }}
-              view={local}
-              index={preview}
-              select={selectPreview}
-              renamed={renamed}
-            />
-          )}
+          {["My view", "Appearance"].includes(tab) && cardPreview}
           {tab === "MCP" && <Integrations />}
           {tab === "General" && (
             <>
@@ -675,32 +671,35 @@ export function SettingsPanel({
           )}
           {tab === "Card fields" && (
             <>
-              <h3>Visible fields</h3>
-              <small>Hidden fields keep their existing values.</small>
-              <div className="choices">
-                {builtinFields.map((name) => (
-                  <label className="tick" key={name}>
-                    <input
-                      type="checkbox"
-                      checked={!options.hidden.includes(name)}
-                      onChange={(e) =>
-                        patch({
-                          hidden: e.target.checked
-                            ? options.hidden.filter((x) => x !== name)
-                            : [...options.hidden, name],
-                        })
-                      }
-                    />
-                    {name}
-                  </label>
-                ))}
+              <div className="fields-intro">
+                <h2>Card fields</h2>
+                <small>Choose which fields everyone sees on this board.</small>
               </div>
-              <h3>Custom fields</h3>
-              <small>
-                Show a field on every card or only with a specific tag. Each
-                card keeps its own answers. Removing a tag from a card hides its
-                fields and pauses its moves.
-              </small>
+              <div className="field-visibility">
+                <section>
+                  <h3>Built-in fields</h3>
+                  <small>Hidden fields keep their existing values.</small>
+                  <div className="choices">
+                    {builtinFields.map((name) => (
+                      <label className="tick" key={name}>
+                        <input
+                          type="checkbox"
+                          checked={!options.hidden.includes(name)}
+                          onChange={(e) =>
+                            patch({
+                              hidden: e.target.checked
+                                ? options.hidden.filter((x) => x !== name)
+                                : [...options.hidden, name],
+                            })
+                          }
+                        />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                </section>
+                {cardPreview}
+              </div>
               <FieldBuilder
                 fields={layout}
                 change={setLayout}
@@ -711,92 +710,25 @@ export function SettingsPanel({
                   columns.map((c) => [c.id, c.name.trim()]),
                 )}
               />
-              <h3>Tags</h3>
-              {removing !== null && (
-                <Confirmation
-                  title={"Remove “" + rows[removing].name + "”?"}
-                  description="Saving removes this tag, its custom fields, their values and pending moves from all cards, including archived cards."
-                  action="Remove tag"
-                  onCancel={() => setRemoving(null)}
-                  onConfirm={() => {
-                    setLayout(
-                      layout.filter((f) => f.tag !== rows[removing].key),
-                    );
-                    setRows(rows.filter((_, i) => i !== removing));
-                    setRemoving(null);
-                  }}
-                />
-              )}
-              <small>
-                Choose any number of tags per card. Changes apply to all cards,
-                including archived ones.
-              </small>
-              <div>
-                {rows.map(({ original, name, color }, index) => {
-                  const count = counts.get(original) ?? 0;
-                  return (
-                    <div className="tag-row" key={index}>
-                      <input
-                        type="color"
-                        aria-label={"Color for " + name}
-                        value={color}
-                        onChange={(e) =>
-                          changeTag(index, { color: e.target.value })
-                        }
-                      />
-                      <input
-                        aria-label={"Tag name " + (index + 1)}
-                        maxLength={200}
-                        value={name}
-                        onChange={(e) =>
-                          changeTag(index, { name: e.target.value })
-                        }
-                      />
-                      <small>
-                        {count} {count === 1 ? "card" : "cards"}
-                      </small>
-                      <button
-                        type="button"
-                        aria-label={"Remove " + name}
-                        onClick={() => {
-                          if (
-                            count ||
-                            layout.some((f) => f.tag === rows[index].key)
-                          )
-                            setRemoving(index);
-                          else setRows(rows.filter((_, i) => i !== index));
-                        }}
-                      >
-                        <Trash2 />
-                      </button>
-                    </div>
-                  );
-                })}
-                <div className="tag-row">
-                  <input
-                    aria-label="New tag"
-                    placeholder="New tag"
-                    maxLength={200}
-                    value={newTag}
-                    onChange={(e) => setNewTag(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        addTag();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={!newTag.trim()}
-                    onClick={addTag}
-                  >
-                    <Plus />
-                    Add tag
-                  </button>
-                </div>
-              </div>
             </>
+          )}
+          {tab === "Manage tags" && (
+            <TagManager
+              board={p}
+              rows={rows}
+              counts={counts}
+              fields={layout}
+              selected={selectedTag}
+              select={selectTag}
+              change={(next) => {
+                setRows(next);
+                warn("");
+              }}
+              changeFields={setLayout}
+              lanes={Object.fromEntries(
+                columns.map((c) => [c.id, c.name.trim()]),
+              )}
+            />
           )}
           {tab === "Appearance" && <Appearance draft={draft} edit={edit} />}
           {tab === "My view" && (

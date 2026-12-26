@@ -215,7 +215,7 @@ export function validTags(p: Board, tags: string[]) {
   );
 }
 
-const palette = [
+export const tagPalette = [
   "#498cf2",
   "#ec5966",
   "#9362e8",
@@ -227,10 +227,10 @@ export function tagColor(p: Board, tag: string) {
   const colors = p.tagColors;
   if (colors && Object.hasOwn(colors, tag)) return colors[tag]!;
   const index = defaultTags.indexOf(tag);
-  return palette[
+  return tagPalette[
     (index < 0
       ? Array.from(tag).reduce((n, c) => n + c.charCodeAt(0), 0)
-      : index) % palette.length
+      : index) % tagPalette.length
   ];
 }
 

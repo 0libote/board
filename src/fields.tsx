@@ -1,6 +1,15 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  CheckSquare,
+  Type,
+  ArrowDown,
+  ArrowUp,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import type { Board, CardField, Task } from "./generated";
 import type { Editor } from "./ui";
 import { Confirmation } from "./confirmation";
@@ -80,6 +89,12 @@ function FieldControls({
       </label>
       {choice("Field type", "kind", kinds)}
       {tags && choice("Show on", "tag", { "": "All cards", ...tags })}
+      {tags && draft.tag && (
+        <small>
+          Removing this tag from a card hides its fields and pauses scheduled
+          moves for that tag.
+        </small>
+      )}
       {choice("Placement", "position", positions)}
       {draft.kind === "move" && (
         <>
@@ -93,7 +108,7 @@ function FieldControls({
     </>
   );
 }
-function FieldDialog({
+export function FieldDialog({
   field,
   tags,
   lanes,
@@ -166,11 +181,12 @@ export function FieldBuilder({
   const [selected, select] = useState<string>();
   const active = fields.find((f) => f.id === selected) ?? fields[0];
   const [drop, setDrop] = useState<DropTarget>();
-  function add(kind: CardField["kind"], target?: DropTarget) {
+  function add(kind: CardField["kind"], target?: DropTarget, label?: string) {
     const position = target?.position ?? (kind === "move" ? "side" : "above");
     const field: CardField = {
       id: tagFields ? newFieldId() : "",
-      label: kind === "move" ? "Move at" : tagFields ? kinds[kind] : "",
+      label:
+        label ?? (kind === "move" ? "Move at" : tagFields ? kinds[kind] : ""),
       kind,
       position,
       tag: "",
@@ -222,6 +238,53 @@ export function FieldBuilder({
   }
   return (
     <div className="field-builder">
+      {tags && (
+        <>
+          <div className="custom-heading">
+            <h3>Custom fields</h3>
+            {fields.length < limit && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => add("text")}
+              >
+                <Plus />
+                Add field
+              </button>
+            )}
+          </div>
+          <small>
+            Track extra details on every card or only on cards with a specific
+            tag.
+          </small>
+          {!fields.length && (
+            <div className="field-examples">
+              <strong>Start with an example</strong>
+              <button
+                type="button"
+                onClick={() => add("text", undefined, "Reviewer")}
+              >
+                <Type />
+                Reviewer
+              </button>
+              <button
+                type="button"
+                onClick={() => add("date", undefined, "Start date")}
+              >
+                <CalendarDays />
+                Start date
+              </button>
+              <button
+                type="button"
+                onClick={() => add("check", undefined, "Approved")}
+              >
+                <CheckSquare />
+                Approved
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {tagFields ? (
         canvas
       ) : (
@@ -229,7 +292,7 @@ export function FieldBuilder({
           className="layout-disclosure"
           onToggle={(e) => expand(e.currentTarget.open)}
         >
-          <summary>Drag fields on a card layout</summary>
+          <summary>Arrange fields on the card</summary>
           {expanded && canvas}
         </details>
       )}
@@ -306,7 +369,8 @@ export function FieldBuilder({
       {fields.length >= limit ? (
         <small>Field limit reached.</small>
       ) : (
-        !tagFields && (
+        !tagFields &&
+        !tags && (
           <div className="field-add">
             <button type="button" onClick={() => add("text")}>
               <Plus />
