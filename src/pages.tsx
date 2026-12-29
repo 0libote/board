@@ -619,40 +619,33 @@ export function Palette({
 }) {
   const [q, set] = useState("");
   const [index, select] = useState(0);
-  const entries: {
-    title: string;
-    kind: string;
-    extra?: string;
-    run: () => void;
-  }[] = Object.entries(commands).map(([title, run]) => ({
-    title,
-    run,
-    kind: "Command",
-  }));
-  for (const group of ["modules", "tags"] as const)
-    for (const v of p[group])
-      entries.push({
-        title: v,
-        kind: group,
-        run: () => {
-          navigate("Work items", { [group]: v });
-        },
-      });
-  for (const i of activeItems(p))
-    entries.push({
-      title: i.title,
-      kind: p.key + "-" + i.id,
-      extra: [i.notes, i.module, ...i.tags].join(" "),
-      run: () => open(i),
-    });
   const words = q.toLowerCase().trim().split(/\s+/);
-  const hits = entries
-    .filter((e) =>
-      words.every((w) =>
-        [e.title, e.kind, e.extra].join(" ").toLowerCase().includes(w),
-      ),
-    )
-    .slice(0, 80);
+  const hits: { title: string; kind: string; run: () => void }[] = [];
+  function add(title: string, kind: string, run: () => void, extra = "") {
+    const text = [title, kind, extra].join(" ").toLowerCase();
+    if (words.every((word) => text.includes(word)))
+      hits.push({ title, kind, run });
+  }
+  const limit = 80;
+  for (const [title, run] of Object.entries(commands)) {
+    if (hits.length === limit) break;
+    add(title, "Command", run);
+  }
+  for (const group of ["modules", "tags"] as const)
+    for (const v of p[group]) {
+      if (hits.length === limit) break;
+      add(v, group, () => navigate("Work items", { [group]: v }));
+    }
+  for (const i of p.items) {
+    if (hits.length === limit) break;
+    if (!i.archived)
+      add(
+        i.title,
+        p.key + "-" + i.id,
+        () => open(i),
+        [i.notes, i.module, ...i.tags].join(" "),
+      );
+  }
   return (
     <>
       <input
